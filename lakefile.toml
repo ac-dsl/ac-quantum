@@ -1,0 +1,40 @@
+name = "ACQuantum"
+version = "0.1.0"
+defaultTargets = ["ACQuantum"]
+testDriver = "ACQuantumTest"
+lintDriver = "batteries/runLinter"
+
+# Local development: share ac-core's built dependencies (Mathlib) instead of rebuilding them.
+# Drop this line once ac-lang is required from git.
+packagesDir = "../ac-core/.lake/packages"
+
+# The quantum model of the AC DSL: finite systems and CPTP maps (physlib), and what ac-lang's
+# specifications mean there. Specifications are written in ac-lang; this package gives them their
+# quantum meaning.
+[[require]]
+name = "ACLang"
+path = "../ac-lang"
+
+[[require]]
+name = "ACHelpers"
+path = "../ac-helpers"
+
+# Classical code is proved in `KlPMF` (ac-classical's coupling tactics) and transferred here
+# (`ACQuantum.Embed`). Only the model root is used: VCVio is not loaded.
+[[require]]
+name = "ACClassical"
+path = "../ac-classical"
+
+# The quantum information library (`QuantumInfo`), on the stack's Mathlib: its tag `v4.34.0` is the
+# newest whose Mathlib is the one VCVio uses.
+[[require]]
+name = "physlib"
+git = "https://github.com/leanprover-community/physlib"
+rev = "v4.34.0"
+
+[[lean_lib]]
+name = "ACQuantum"
+
+# Every test, built by `lake test`.
+[[lean_lib]]
+name = "ACQuantumTest"

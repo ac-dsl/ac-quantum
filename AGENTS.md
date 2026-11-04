@@ -1,0 +1,69 @@
+# ac-quantum: state, pending work, and what it owes
+
+For agents picking up work on the AC stack. The working rules for every package are in
+`../ac-core/AGENTS.md` (§ Working on the stack); read them first. What a model package owes is in
+`../ac-core/AGENTS.md` and `../ac-lang/AGENTS.md` (§ Requirements). The plan is `plans/roadmap.md`.
+
+## State
+
+Phases 0–4 and the classical-kernel abstraction landed 2026-11-04/05 (uncommitted); toys and BB84 in `../ac-bb84`; the run is reported in `plans/REPORT.md`; benchmark numbers in `plans/benchmarks.md`.
+`ACQuantum.QSys` is an `AC.Model`: finite nonempty types and physlib's `CPTPMap`, `AC.Affine` by
+`destroy`, registers by the pinching sum (`Register`), `Accept` as the diagonal entry, `ACLang.Uniform`
+as the maximally mixed state, `ACLang.Classical` holding the finite nonempty types (`Classical`).
+**Classical code is a kernel** (`Embed/`): `iota` turns a finite kernel into a channel (`Iota`), a
+classical resource's step and preparation *are* `iota` of the `PMF` computation of its handler
+(`Reading`: `res_step_eq`, `res_init_eq`), `iota` commutes with composition and with a state map beside a
+port (`Whisker`), and so **`res_equiv_of_coupling` holds on `QSys` with the same `PMF` hypotheses as in
+ac-classical** (`Coupling`). The whole one-time pad claim (security and availability) is proved on
+`QSys` in 44k heartbeats by ac-classical's own `by_coupling` (`ACQuantumTest/Otp/Couple.lean`), standard axioms only. `toPMF` is
+ac-classical's, defined once for any model; `QSys` is an instance of its class `ClassicalKernels`.
+`Qubit.lean` (gates, twirl, `prep`/`meas` in a basis with the match/mismatch facts) and `Qubits.lean`
+(`n` qubits, `hads`, `prepBB84`, `measBB84`) are BB84's quantum bricks. Ported from `../old/AC_DSL/models/quantum` (`MatrixMap`, `Model`, `Register`,
+`Uniform`); the old matrix-unit evaluators are not ported (matrices are reached only through the
+folded lemmas `mm_unitary`, `mm_point`, `mm_unif`, `mm_discard`, `mm_case_leftUnitor`, `mm_iota`).
+
+- **Dependencies.** ACLang, ACHelpers, ACClassical (the model root: VCVio is in the manifest, because
+  ACClassical requires it, but is built only by modules importing `ACClassical.VCVio.*`), and physlib
+  `v4.34.0` (`58d73eb`) from git, on the stack's Mathlib `5ed2965`. physlib brings `doc-gen4` and its
+  dependencies into the shared `packagesDir` (`../ac-core/.lake/packages`).
+- **Clean build:** physlib's `QuantumInfo` slice about 5 min; the package itself about 25 s.
+- **physlib facts.** `CPTPMap dIn dOut ℂ` (the scalar is explicit); five physlib files contain `sorry`
+  (`States/Mixed/Fidelity`, `ClassicalInfo/Capacity`, `Capacity/Capacity`, `ForMathlib/Misc`,
+  `ForMathlib/HermitianMat/CFC`): import narrowly and check `#print axioms` on headline theorems.
+- `lake update physlib` ends with "mathlib: failed to fetch cache" (its post-update hook wants a `cache`
+  binary this stack never builds). Harmless: the manifest is written and the pins are unchanged.
+
+## Findings
+
+- **One register instance (F1, 2026-11-04).** `ACLang.Classical.register` takes only `Can X : Prop`, so
+  the basis data (`Fintype`, `DecidableEq`) must come from `Finite` by choice (`Fintype.ofFinite`,
+  `Classical.decEq`). If `Register QSys X` also had a direct instance on `[Fintype X] [DecidableEq X]`,
+  generated code and `CanHold.register` would disagree on that data, and elaboration of a spec failed
+  (type mismatch) after a 600 s timeout. So the only instance is on `[Finite X] [Nonempty X]`
+  (`Register.lean`, over the generic `regOf`), and `Uniform.lean` states everything with the same local
+  instances. Consequence for phase 4: physlib lemmas about `Bool` see `Fintype.ofFinite Bool`, not
+  `instFintypeBool`; bridge lemmas must transport along `Subsingleton.elim`.
+- **Pass lists explicitly (F2, 2026-11-04).** `ctx`, `regs`, `Vals`, `ev` recurse on the list, so
+  `mm_writeVals _ av` (list as `_`) made the elaborator hang for good (not heartbeat-bounded: the
+  unifier loops on `ctx (regs ?Ts)`). Write the list.
+- **`iota` is a functor onto the classical part, not into identities (F3).** `iota (pure) ` is the
+  *pinching* of `X`, not `𝟙 X`; `iota_comp` is `bind`. Harmless for couplings (every step starts by
+  reading, i.e. pinching, its state), but never state `iota κ = 𝟙`.
+- **Coupling theorem needs no new tactics (F4).** `toPMF` is now ac-classical's generic one and `QSys` is an
+  instance of its class `ClassicalKernels` (`Embed/Coupling.lean`), so ac-classical's `by_coupling` proves
+  claims on `QSys` as it does on `KlPMF` (`ACQuantumTest/Otp/Couple.lean`: the pad, same text, 44k).
+- **Finite types only.** `CanHold QSys ℕ` fails, as designed: a spec that keeps a counter uses `Fin n`.
+
+## Constraints (do not relitigate)
+
+- **Security in ac-core's terms only.** A trace-distance bound is a lemma that yields an ε-2-cell, never a
+  notion of security of its own.
+- **No `maxHeartbeats 0`** (`build.sh` refuses it); benchmarks are temporary (`ACQuantumTest/Bench`).
+- **Classical code is proved in `KlPMF` and transferred** by one general theorem (`Embed`), not re-proved
+  per protocol.
+- **Static corruption only.** Quantum adaptive corruption is open research (`../ac-core/AGENTS.md`).
+
+## Checking work
+
+`./build.sh test`, then `../ac-core/scripts/stack.sh`. Build only through `build.sh`; a one-file check
+(`lake env lean F.lean`) goes through `2>&1 | head -40`.
