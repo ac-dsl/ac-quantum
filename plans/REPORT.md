@@ -108,3 +108,17 @@ Proposed final layout (to discuss):
 
 `cd ac-quantum && ./build.sh test`; `cd ac-bb84 && ./build.sh`; `ac-core/scripts/stack.sh`.
 Timings: ac-quantum clean ≈ 25 s plus ≈ 5 min once for physlib; the pad on `QSys` 44k heartbeats.
+
+
+## 8. Update (later the same day): ac-lang Q2 fixed, BB84 specification complete
+
+- **Q2 fixed** (`ac-lang`, commit `1ea689f`): cause was an empty context list `[]` whose element type was left to
+  unification (`listOf` now types it). Regression test `twoCalls`. The old repository's post-processing simulator,
+  unchanged apart from syntax, now elaborates.
+- **BB84 is fully specified** (`ac-bb84/ACBB84/Specs.lean`): `KEY`, `QCHAN`, `AUTH`, `AUTHR`, `QMEAS`, blockers, protocols
+  `qlayer`, `post`, claims `qlayer_secure`, `post_secure` (error a parameter `ε`), the pipeline `bb84`, and
+  `bb84_secure_of : qlayer_secure.statement → post_secure.statement → bb84_secure.statement`, **proved** (standard
+  axioms). So what remains of BB84 is exactly the two step claims.
+- **Nesting question**: answered with probes in `plans/hybrid-proofs.md`: the worlds are shallow; the missing piece is a
+  `cc`-normal-form theorem for hybrid leaves. No refactor of the worlds needed.
+- Commits: `ac-lang` `1ea689f`, `ac-classical` `4c16c78`, `ac-helpers` (notes), `ac-quantum` `eefdea5`, `ac-bb84` `7da3f05`.
