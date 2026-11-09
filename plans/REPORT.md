@@ -122,3 +122,11 @@ Timings: ac-quantum clean ≈ 25 s plus ≈ 5 min once for physlib; the pad on `
 - **Nesting question**: answered with probes in `plans/hybrid-proofs.md`: the worlds are shallow; the missing piece is a
   `cc`-normal-form theorem for hybrid leaves. No refactor of the worlds needed.
 - Commits: `ac-lang` `1ea689f`, `ac-classical` `4c16c78`, `ac-helpers` (notes), `ac-quantum` `eefdea5`, `ac-bb84` `7da3f05`.
+
+
+## 9. Update (2026-11-09): hybrid bodies are generated as data
+
+As decided: the DSL now generates quantum bodies as `QCode` (a deep embedding, the analogue of `Eff`), compiled once.
+Details and what the proofs need next: `plans/hybrid-proofs.md` (§ Status). Commits (`ac-lang`): `9043818`, `767568e`,
+`90b342e`. All tests, the stack, `ac-quantum` and `ac-bb84` pass. Not yet started: the proof library (items 1–5 there) and the
+`qlayer_secure`/`qotp_secure` proofs.

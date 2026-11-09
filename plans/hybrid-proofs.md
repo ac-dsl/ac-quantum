@@ -46,3 +46,36 @@ classical ones are: a state map `h` that is itself a `cc`; each port's equation 
 Steps 1–2 are the research part: a day or two if bodies keep their current shape, with real risk in the `?m`-heavy
 elaboration of `precomp` chains (see ac-lang Q2). Step 3 is mechanical once they exist. I did not start: the user's
 question was whether to refactor first; the evidence says no, and that this tool is the next project.
+
+
+## Status, 2026-11-09: the DSL side is done
+
+Decision (user): generate hybrid bodies in a proof-friendly format, not normalise afterwards. Implemented in
+`ac-lang` (commits `9043818`, `767568e`, `90b342e`):
+
+- `QCode P Γ Δ α` (`ACLang/Target/Code.lean`): bodies as data, indexed by the quantum values held before and after;
+  `QCode.toProg`, `toProg_bind`, `finish`/`finishH`, `out`/`outH`, `answerC`/`answerH`.
+- The generator emits constructors only. A port's step is now
+  `answerH Q qin qf Ts (fun q v => outH qa qf Ts (code q v))`: **one symbol applied to a function from classical
+  values to `QCode`** (printed, `QMEAS.step_A_Prepare`: about 20 lines, all of it the body).
+- Per-port equation lemmas are generated: `N.step_<face>_<tag>` for resources, `N.answer_<…>` for converters, by `rfl`.
+- Effects: Q2 gone (types are fixed by the constructors' indices); every existing test passes; ac-quantum and ac-bb84
+  (T1, BB84's specification with the old simulator) unchanged.
+- The `qlayer_secure` port goal, with the resource folded, is **1.7 KB** (`ac_unfold`): structure maps around
+  `(QMEAS n).answer j`.eval and `run QCHAN.restrictL (qlayer.answer j)`, with the state map whiskered.
+
+## What the proofs need next (ac-helpers, in order)
+
+1. `eval_answerH` / `answerH_congr`: the step's morphism as `Register.case` over the question and the fields, so that
+   two steps are equal when their bodies are, per value (`readAll_congr` exists; `cc`, `cc_comp`, `cc_congr` exist,
+   proved, unused so far).
+2. `answerH_comp`: post-composing a step with a morphism goes into the body (`eval_readAll_comp` for `ret` bodies;
+   a general version through `Prog.comp`, `precomp_comp`, `caseAt_comp`).
+3. `run_answerH_askQ`: a converter's step run against a hybrid resource, the call replaced by the resource's step
+   (`run_callAt` exists); with the per-port lemma it is the composite of two bodies.
+4. β for steps: a state written holding `v`, then a step = the body at `v` (`writeAll_eval_readAll` exists).
+5. A state map as a `cc`; then each port is `cc_comp` + `cc_congr` + one quantum equation per valuation
+   (`monoidal` and the lemmas of `ACQuantum.Qubit`).
+
+Ideal state of `qlayer_secure`: `(PUnit × PUnit) × QMEAS fields`; the map is the identity on the unit pair and a `cc`
+on the fields (`prepared ↦ sent`, `taken`, `ready`, `measured ↦ received`; `wire := prepBB84 x θ` unless taken).
