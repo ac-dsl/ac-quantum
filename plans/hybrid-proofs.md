@@ -230,3 +230,33 @@ facts) and the generic step "goal = frames ∘ content" by `dsimp only [bobS, �
   `case f g ≫ …` already absorbed, but the RHS has the `case` behind `(V ◁ h) ≫ α.inv ≫ …` not yet pushed in
   (`Register.comp_case` after `Category.assoc` should do it); then `case_eq_of_maps (X := Bits n × Bits n)` with `l := 𝟙`,
   `r := hcc n ≫ λ.inv`. After that, per field: the plan's A3 lemmas (finishH β, `answerH` at written fields, writes past front ops).
+
+## Gate A', 2026-11-09 (evening): not met — what is done, what blocks
+
+Probe: `../ac-bb84/plans/qlayer_prepare_leaf.probe.lean.txt` (no `unseal`, no `erw`; plain `rw`/`simp` throughout).
+
+| Step (alice's `Prepare` leaf of `qlayer_secure`) | cumulative heartbeats |
+|---|---|
+| peel the claim to the clean leaf `Hom (QMEAS|A) (attachUnit alice (QCHAN|A))`, map = `hcc` (no padding) | 1.6k |
+| match the question cases (`case_eq_of_maps`, frame by `monoidal`) | ~5k |
+| split per classical valuation (`eval_readAll_comp'`, `readAll_congr`) | 8.4k |
+| carry the map through alice's code to QCHAN's step, β of QCHAN's field reads (`whiskerLeft_writeAll_eval_answerH`) | 15.9k |
+| unfold both handlers for one valuation (`prepared = none`, `taken = false`) | 18.9k |
+
+DSL / Target fixes made on the way (all stack-green, pad on `QSys` unchanged at 43,786):
+1. hybrid `N.res`, systems and converters are reducible (bodies sealed): states are visible as types without unsealing;
+2. contexts are joined by a reducible append `++ᶜ` (`List.append` is not reducible: `[] ++ Γ` and `Γ` did not match);
+3. `N.Fields`/`N.QFields` named, so a proof's state map uses the generated terms (instances included).
+
+**What blocks closing the port** (the last per-valuation equation): what is left is a composite of *preparations*
+(points of registers, `prepBB84`, `vacuum`), *discards* and coherence, on both sides, with the atoms in different orders.
+- `monoidal` does not use the interchange law, so equal composites with independent atoms in another order do not close.
+- `Unit` questions and answers still go through a register: a `point ()`, frames, then a `case` on `Unit` — a β through frames,
+  same problem. Every `reply Done`/`Sent` and every `Unit` question pays it.
+
+Options (next decision):
+(a) **DSL: no register for `Unit`** — a port whose question (answer) is `Unit` has `In = ctx qin` (`Out = ctx qa`): no point, no case.
+    Removes the second item outright, for every protocol. ac-lang change (QIface.iface, answerH/finishH variants).
+(b) **ac-helpers: a normaliser for preparation/discard composites** — pull every preparation to the front by `whisker_exchange`,
+    cancel `prep ≫ discard`, then `monoidal`. Generic, needed anyway for the per-valuation quantum equations.
+(c) Semantic evaluation in physlib (states as `MState`): heavier, not needed if (a)+(b) work.
