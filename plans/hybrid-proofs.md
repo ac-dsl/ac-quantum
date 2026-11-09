@@ -260,3 +260,25 @@ Options (next decision):
 (b) **ac-helpers: a normaliser for preparation/discard composites** — pull every preparation to the front by `whisker_exchange`,
     cancel `prep ≫ discard`, then `monoidal`. Generic, needed anyway for the per-valuation quantum equations.
 (c) Semantic evaluation in physlib (states as `MState`): heavier, not needed if (a)+(b) work.
+
+## Step 1 done (2026-11-09): no register for `Unit`; classical parts as register lists
+
+`QIface.Q j : List (RegTy C)` (none for `Unit`, one otherwise); questions and answers are read/written by
+`readAll`/`writeAll` like the fields. ac-helpers: a calculus of maps behind a context (`backMap`, `writeAll_backMap`,
+`backMap_eval_readAll`, `whiskerLeft_assocJoin`), the step β (`whiskerLeft_writeAll_eval_answerH`) and finish β
+(`finishH_whiskerLeft_readAll`) for the new form. Stack green; pad on QSys 43,786.
+
+## Step 2 design: the general theorem (one per leaf shape, proved once)
+
+- **Hybrid resources as data** (ac-lang Target): `HRes I` = field registers `Ts`, quantum fields `qf`, init code, and a
+  handler per port `handle j : Vals (I.Q j) → Vals Ts → QCode ∅ (I.QIn j ++ᶜ qf) (I.QOut j ++ᶜ qf) (Vals (I.A j) × Vals Ts)`;
+  `HRes.res` (reducible) is the resource (`answerH`/`outH` of the handlers). The DSL emits `N.hres` and `N.res := N.hres.res`.
+  Generic statements then quantify over `HRes` with the state `ctx (regs Ts ++ᶜ qf)` by reduction.
+- **Calling a hybrid resource from written state** (ac-helpers): `askQ` run against `X.res` with `X`'s fields just written =
+  the question written, `X.handle i q vX` evaluated in place, its answer read back, and the run continuing with `X`'s new
+  fields written. The probe's frame steps (callAt, join, β) become this one lemma.
+- **The leaf theorem**: `Hom R₁.res (attachUnit α t X.res)` from a classical map `F` and quantum map `Φ v` (`cc`), given, per
+  port, question and classical value, one equation whose two sides are QCode evaluations (the ideal handler, then `Φ`; `Φ`,
+  then the party's code with the call replaced by `X`'s handler). Registers never appear in it.
+- **Quantum laws** (step 3): positional laws for `intro`/`dropAt`/`mapAt` (prepare-then-drop at a position is nothing;
+  instructions at different positions commute), proved once, applied by `simp` to the per-valuation equations.
