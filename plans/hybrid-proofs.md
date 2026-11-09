@@ -113,3 +113,16 @@ named handler. What is missing is the **generic theory over handlers**, once:
 
 Security stays in ac-core's terms in both: a claim's proof is `AC.secure_of_equiv` / `AC.Secure.available_of_equiv`
 (ac-helpers `equiv_of_hom`, `equiv_of_homOn`) on the worlds the DSL generates; nothing here defines a security notion.
+
+## Probe, 2026-11-09: how much of the real side is plumbing?
+
+On `qlayer_secure`'s `Prepare` port (state map left as `sorry` so `simp` can act): after `ac_unfold`, `simp only [id_eq, AC.run_pass]`
+(1.9k heartbeats in all) the 8–9.5 KB real side is **pure coherence** (associators, braidings, unitors: what `monoidal`
+closes) around **one leaf**, `run (attach relay QCHAN.restrictL) ((qlayer.alice n).answer Prepare).embedL`. The `match id (inl …)`
+casts vanish with `id_eq`. So the plumbing is not a reason for a new theory: the existing ac-core lemmas
+(`run_pass`, `run_embedL`, `run_iso'` with `attachRelayIso`, `run_comp_answer`) reach the leaf. Not yet done: `run_embedL`
+and `run_iso' (attachRelayIso …)` did not fire on the leaf as written (a `restrictL`/`unsum` shape to match by hand).
+
+Consequence for the options: the leaf, `run QCHAN (alice.answerH … askQ …)`, is the same obligation in both
+(`run_answerH_askQ`, item 3 above); interp-style fusion would only remove coherence that `monoidal` already removes.
+Compositional route (B) is the cheaper start; reopen fusion (A) if the leaf lemma shows the per-port cost is dominated by the coherence frame.
