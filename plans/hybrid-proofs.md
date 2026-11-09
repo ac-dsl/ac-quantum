@@ -181,3 +181,24 @@ ac-core already has the pieces (`Resource.Iso`, `Iso.trans`, `Hom.comp`, `Iso.to
 assembling them (`Resource.Hom.ofSum` + the isos) is proved once, in ac-helpers; each leaf port equation then has only unit-sized frames
 (an `attach` of a stateless converter), where the probe above closes the coherence cheaply. The per-leaf-port content is the `case` trees on the
 fields and the quantum equations. If the DSL could print the leaf obligations of a claim (as it prints `N.step_*`), proofs would start from them.
+
+## Leaves, 2026-11-09: `Resource.Hom.ofLeaves` (ac-helpers `Core/Leaves.lean`, 45 lines, compiled first time)
+
+`Hom (attach (parR HF σ) F) (attach (π.parL ER) R)` is `Hom.ofRestrict` of two `Hom`s between small resources, through ac-core's
+`parRRestrictL/R` and `parLRestrictL/R` (their maps of states are the identity, so the same `h` serves both):
+- honest half: `Hom (attach (carry HF σ.State σ.init) F.restrictL) (attach π R.restrictL)`;
+- adversary half: `Hom (attach σ F.restrictR) (attach (carry ER π.State π.init) R.restrictR)`;
+- `hh`: the two maps of states agree (a coherence check).
+In `ql` (ACBB84): `rw [AC.toRes_comp, AC.toRes_comp]; refine AC.Resource.Hom.ofLeaves ?HL ?HE ?hh` elaborates (no explicit arguments: giving
+`F := QMEAS.res n` fails, `QMEAS.O` vs `H ⊕ E` is not unifiable at default transparency; let the goal determine them), and the honest leaf's ideal side
+is now `(attach carry (QMEAS n).toRes.restrictL).step j` (1.7 KB before, a `run … (pass …)` now). **The real side is unchanged**: `π = relay ∘ ((alice ∥ bob) ∘ relay)`
+is still unpeeled inside `attach π R.restrictL`, so the case-pushing cost remains until the same split is done one level down.
+
+Next (in this order, each ~one lemma, then qlayer's ports):
+1. `Hom.ofPar`: `Hom G (attach (α.par β) X)` from a leaf for `α` with `β` a bystander and a leaf for `β` with `α` a bystander (`par = (α.parL).comp (parR β)`,
+   `attachCompIso`, `parLRestrictL/R`), and a relay lemma (`attach (relay m) Y ≅ Y.restrict m`, with `(Y.restrict m).restrictL = Y.restrictL` up to `eqToHom_refl` when `m` is the
+   identity on constructors). Better: **the DSL emits `qlayer` without the two identity relays** (`f := fun x => match x with | inl a => inl a | inr b => inr b`), so only `par` is left.
+2. Leaves per party: alice `Hom (QMEAS|A) (attach alice (QCHAN|A))`, bob likewise, adversary `Hom (attach sim (QMEAS|E)) (QCHAN|E)`; each a `Hom` with *unit* bystander states.
+3. In a leaf, the per-port equation is `case_eq_of_maps` on the question, then the field reads. The reads still have to meet `hcc`: `rd`-style lemmas
+   (`rd f := (readAll … (ret ∘ f)).eval`, `rd f ≫ g = rd (f · ≫ g)`, `writeAll v ≫ rd f = f v`) and one `whiskerLeft`/`join` lemma so that `A ◁ rd f` is `rd` at a longer context.
+   `repeat erw [whiskerLeft_case]` on a whole world is the 1.5M-heartbeat trap; do not use it.
