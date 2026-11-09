@@ -79,3 +79,37 @@ Decision (user): generate hybrid bodies in a proof-friendly format, not normalis
 
 Ideal state of `qlayer_secure`: `(PUnit × PUnit) × QMEAS fields`; the map is the identity on the unit pair and a `cc`
 on the fields (`prepared ↦ sent`, `taken`, `ready`, `measured ↦ received`; `wire := prepBB84 x θ` unless taken).
+
+
+## Benchmarks and decision point, 2026-11-09 (after handlers are emitted)
+
+Measured on `qlayer_secure`'s `Prepare` port (`ac-bb84`), `ac_unfold` after `unseal`, heartbeats:
+
+| What | Result |
+|---|---|
+| unfold one port's equation, both worlds | **1.1k–1.7k heartbeats** (cheap: unfolding is not the problem) |
+| ideal side of the goal (resource folded, `QMEAS.step_A_Prepare`) | 1.7 KB, readable: structure maps around one leaf |
+| real side | **8–9.5 KB**: three stateless layers (`relay ∘ (alice ∥ bob) ∘ relay`, then `comp`, `parL`) each add associators and unit states, plus `eqToHom`/`match id (Sum.inl …)` relay casts |
+| a port's step lemma | `answerH Q qin qf Ts (fun q v => outH qa qf Ts (N.handle_A_Prepare n q v))`; the handler is typed `Q → Vals Ts → QCode ∅ …` |
+
+Reading: the cost of a hybrid claim is **coherence plumbing through the world's layers**, repeated per port and per claim,
+not the leaf bodies. That is the case the classical stack solved once, by `fuse_q` (a whole world collapsed to one flat
+resource by generic lemmas) and `Simulation` (a converter is a stack, from an equation between handler bodies).
+Per the project rule (fix the DSL, not patch around it) the DSL side is done: bodies are `QCode`, every port has a
+named handler. What is missing is the **generic theory over handlers**, once:
+
+- **Option A (recommended): `QSimulation`**, the hybrid `ACLang.Simulation`/`SimulationBeside`
+  (`Target/Simulate/{Defs,Basic}.lean`, 535 lines). A hybrid converter handler is equivalent to a stack of two, from a state
+  map `f` (classical) and, per port and valuation, one *morphism* equation between denotations
+  (`(h j q v).toProg … .eval` against the interpreted stack), not an equation between codes (hybrid code of different
+  shape denotes the same morphism). Needs `QCode.interp` (substitute the inner handler's code for `askQ`/`askC`).
+  Then `fuse_q`'s hybrid analogue (ac-helpers `Fuse`, ~800 lines for the classical one) so that claims see flat resources.
+  Estimate: 1–1.5k lines, in this order: `interp` and its run theorem; `QSimulation`; the fusion lemmas for
+  `relay/par/parL/comp`; then `qlayer_secure` becomes one `Resource.Hom` between two flat handler resources, with a
+  per-valuation equation per port.
+- **Option B: per claim**, `ac_unfold` plus `monoidal` for the coherence and lemmas for `answerH`/`finishH`/`cc`
+  (`whiskerLeft_cc`, β for `finishH`, `answerH_comp`, `run_answerH`). Smaller start, but the real-side plumbing is paid
+  again by every port of every claim; it is the old repository's route with better tools.
+
+Security stays in ac-core's terms in both: a claim's proof is `AC.secure_of_equiv` / `AC.Secure.available_of_equiv`
+(ac-helpers `equiv_of_hom`, `equiv_of_homOn`) on the worlds the DSL generates; nothing here defines a security notion.
