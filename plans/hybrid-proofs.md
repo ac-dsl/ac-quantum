@@ -202,3 +202,20 @@ Next (in this order, each ~one lemma, then qlayer's ports):
 3. In a leaf, the per-port equation is `case_eq_of_maps` on the question, then the field reads. The reads still have to meet `hcc`: `rd`-style lemmas
    (`rd f := (readAll … (ret ∘ f)).eval`, `rd f ≫ g = rd (f · ≫ g)`, `writeAll v ≫ rd f = f v`) and one `whiskerLeft`/`join` lemma so that `A ◁ rd f` is `rd` at a longer context.
    `repeat erw [whiskerLeft_case]` on a whole world is the 1.5M-heartbeat trap; do not use it.
+
+## Leaves peeled to one per party, 2026-11-09 (ac-helpers `Core/Leaves.lean`, commit after `ca0ce8d`)
+
+New in ac-helpers (all compile): `Resource.Hom.ofRestrict`, `ofLeaves` (honest half / adversary half), `ofPar` (`α ‖ β`: a leaf for each,
+the other a bystander), `ofWrap` (a converter between two relays, the second relabelling having an inverse on ports), `ofRound`,
+`Hom.restrict`, `Iso.restrict/restrictL/restrictR`, `restrictRoundIso`, `parLeftIso`, `parRightIso`, `relayWrapIso`.
+Probe `../ac-bb84/plans/qlayer_leaves.probe.lean.txt`: for `qlayer_secure` one gets, in ~2k heartbeats,
+the honest leaf of alice as `Hom ((G.restrict m').restrictL) (attach (carry bob) (attach alice X'.restrictL))` with *unit* bystanders,
+and the port goal for `Prepare` reduces (`restrictL_step, restrict_step, attach_step, run_pass, id_eq`) to a goal in which the ideal side is
+`((QMEAS n).answer …).eval` and the real side `run X'' (alice.answer Prepare)`, both inside coherence only (1.8k heartbeats, 9 KB, all frames).
+Why the relays cannot be dropped: `(QIface.sum I J).iface` and `I.iface ⊕ᵢ J.iface` are equal port by port but not definitionally (no eta for `Sum`).
+
+What is left, in order: (1) bystanders with state `≅ 𝟙` (here `bob`, `sim`, `relay`): one lemma `Iso (attach (carry Q T e) R) R` from `t : T ≅ 𝟙_`
+(uses `Affine`: any `𝟙 ⟶ 𝟙` is `𝟙`), so that a leaf is `Hom (QMEAS|A) (attach alice (QCHAN|A))` with no padding; (2) the content lemma per port
+(`ideal.eval ≫ (U ◁ hcc) = (V ◁ hcc) ≫ run Xc (alice.answer j)`, stated clean, proved with `eval_answerH`, `case_eq_of_maps`, `rd`-lemmas and the quantum
+facts) and the generic step "goal = frames ∘ content" by `dsimp only [bobS, …]` then `⊗≫`/`monoidal` with the atoms; (3) the adversary leaf with `sim`;
+(4) init; (5) the DSL emits, per claim, the `ofLeaves/ofWrap/ofPar` skeleton and the state lemmas (`N.State_eq`), so a user states only the leaves' maps and per-port content.
