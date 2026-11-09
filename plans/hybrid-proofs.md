@@ -145,3 +145,17 @@ Compositional route (B) is the cheaper start; reopen fusion (A) if the leaf lemm
   `writeAll_eval_readAll` fused: `cc_comp`'s proof with a non-`cc` tail), and a `run_askQ` for `QCode.toProg` of `askQ`.
 - **Open risk**: the map has to commute from *every* state. If it fails on an unreachable one (a state `QMEAS` can never be in), the
   claim needs `HomOn` and a normaliser; not yet known, only a full port will tell.
+
+## Probe 3, 2026-11-09: the `Prepare` port to one `Register.case` equation (9.8k heartbeats)
+
+Working probe: `../ac-bb84/plans/qlayer_prepare.probe.lean.txt` (a scratch file: `import ACBB84.Specs`, no sorry-free goal yet).
+It defines `TsI`, `TsR`, `wireOf`, the state map `hcc` (a `cc`) and its unit padding `padL`/`padR` (explicit, so the goal's
+`(qlayer.bob n).State` etc. unify by defeq under `unseal`: needs `QMEAS QCHAN qlayer qlayer.alice qlayer.bob qlayer_secure.sim QMEAS.res QCHAN.res`
+and the handler), then reduces the port equation of `Resource.Hom` to `A ≫ case f g … = case f' g'` with `erw [QMEAS.step_A_Prepare]`,
+`erw [AC.run_precomp, ACLang.run_caseAt]` and the `Register` laws. Findings:
+- Everything that is a **generated shape** needs `erw` (list indices not syntactic): `run_precomp`, `run_caseAt`, the step lemma,
+  `Register.whiskerLeft_case` (it did not fire under `(𝟙_ ⊗ sim.State) ◁`). One generic lemma per shape, stated at the shapes' types, removes this.
+- The ideal side is `case f (fun x => join ≫ (readAll …).eval)` and the map `hcc` is `(readAll … (ret …)).eval`: the β-law
+  `writeAll_eval_readAll` plus a *shifted* version (the question's qubit sits before the fields: `writeAll` commuting with a left
+  whisker, i.e. `Γ₀ ≠ []`) are what closes the port. That shifted lemma, and `cc ≫ readAll = readAll`, are the next to write.
+- Cost so far: 3k to reach the leaf, 5k with the ideal side, 9.8k with the `Register` pushes. No per-valuation quantum equation yet.
