@@ -159,3 +159,25 @@ and the handler), then reduces the port equation of `Resource.Hom` to `A ≫ cas
   `writeAll_eval_readAll` plus a *shifted* version (the question's qubit sits before the fields: `writeAll` commuting with a left
   whisker, i.e. `Γ₀ ≠ []`) are what closes the port. That shifted lemma, and `cc ≫ readAll = readAll`, are the next to write.
 - Cost so far: 3k to reach the leaf, 5k with the ideal side, 9.8k with the `Register` pushes. No per-valuation quantum equation yet.
+
+## Gate A result, 2026-11-09: frames are cheap to close, pushing cases through them is not
+
+Probe file `../ac-bb84/plans/qlayer_prepare.probe.lean.txt` (reaches the per-branch goal, ~28k heartbeats, no error).
+- **Works (cheap).** `case_eq_of_maps` (ac-helpers `Target/Hybrid.lean`) matches the two worlds' question-`case`s along unit-padding maps;
+  its coherence side goal closes by `simp only [Iso.trans_inv, …, MonoidalCategory.tensorHom_def, braiding unit lemmas]; monoidal`
+  once the parties' states are rewritten to units with `dsimp only [bobS, aliceS, simS, qmeasS, qchanS, ctx_nil, …]` (state lemmas by `rfl`;
+  the DSL should emit `N.State_eq`). `monoidal` fails with "not implemented" on `Iso.trans`/`whiskerLeftIso`/`⊗ₘ` until they are simp'd away.
+- **Does not work.** Pushing every morphism into the field `case` trees (`repeat erw [whiskerLeft_case …]`) costs 1.5M heartbeats: `erw` retries
+  against a goal that is mostly frame. The step lemma `run_answerH` cannot be used by `rw` either: the goal's `run` carries
+  `In j ⊗ State`, the lemma's `ctx … ⊗ ctx …` (defeq only), so `erw` is needed everywhere.
+- **The wrong state map was also found by the probe**: `sent := prepared.isSome` fails from the unreachable state `(none, taken)`; the map
+  `sent := prepared.isSome || taken` makes `Prepare` commute from every state (no `HomOn` needed for it).
+
+**Decision (recommended architecture, replaces "close each port in the world's frame"): leaf Homs plus one generic assembly theorem.**
+ac-core already has the pieces (`Resource.Iso`, `Iso.trans`, `Hom.comp`, `Iso.toHom`, `Hom.under`, `parLRestrictL/R`, `parRRestrictL/R`, `attachCompIso`,
+`attachRelayIso`). A claim `[R] -[π]-> S` with a simulator for `E` is a `Hom` of the two generated worlds that is, port-class by port-class,
+(a) a leaf `Hom S.restrictL (attach π R.restrictL)` for the protocol's ports (further split per party: alice, bob), and (b) a leaf
+`Hom (attach σ S.restrictR) R.restrictR` for `E`, both with the *same* state map up to unit padding (one `monoidal` check). The theorem
+assembling them (`Resource.Hom.ofSum` + the isos) is proved once, in ac-helpers; each leaf port equation then has only unit-sized frames
+(an `attach` of a stateless converter), where the probe above closes the coherence cheaply. The per-leaf-port content is the `case` trees on the
+fields and the quantum equations. If the DSL could print the leaf obligations of a claim (as it prints `N.step_*`), proofs would start from them.
