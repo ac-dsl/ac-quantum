@@ -126,3 +126,22 @@ and `run_iso' (attachRelayIso …)` did not fire on the leaf as written (a `rest
 Consequence for the options: the leaf, `run QCHAN (alice.answerH … askQ …)`, is the same obligation in both
 (`run_answerH_askQ`, item 3 above); interp-style fusion would only remove coherence that `monoidal` already removes.
 Compositional route (B) is the cheaper start; reopen fusion (A) if the leaf lemma shows the per-port cost is dominated by the coherence frame.
+
+## Probe 2, 2026-11-09: the leaf, and what the port equation will be
+
+- **Reaching the leaf** (all existing lemmas, 3.0k heartbeats on `Prepare`): after `ac_unfold`, `simp only [id_eq, AC.run_pass, AC.run_embedL]`,
+  then `rw [AC.run_iso' (restrictLIso (AC.attachRelayIso _ _))]` (`restrictLIso`: an `Iso` restricted to the left half; 5 lines,
+  belongs in ac-core's `Relabel`/`Par`, needs approval, or in ac-helpers), then `unseal` the alice handler and unfold `answerH/outH/toProg`.
+  The leaf is `run R (precomp join (caseAt Q … fun q => readAll … (precomp (intro prepBB84 …) (callAt Send …))))`.
+- **`rw`/`simp` do not match `run R (precomp …)` here** ("not type-correct under implicit transparency"): list indices such as
+  `[reg Q] ++ (regs [] ++ [])` against `[reg Q]` are defeq, not syntactic. `erw [AC.run_precomp, ACLang.run_caseAt]` works. The fix upstream is
+  a generic `run_answerH` stated for the generated shapes (or `QCode.toProg` normalising `regs [] ++ []`), once, so no proof needs `erw`.
+- **The state map is a `cc`.** Ideal `QMEAS` fields `(prepared, taken, ready, measured | inbox)` against real `QCHAN` fields
+  `(sent, taken, ready, received | wire, inbox)`: `sent := prepared.isSome`, `received := measured`, `taken`, `ready`
+  copied, `inbox` kept, and `wire := prepBB84 x θ` if `prepared = some (x,θ)` and not `taken`, else `vacuum`. Each port's equation then
+  is, per classical valuation, one equation of quantum morphisms (prepare/drop/discard facts of `ACQuantum.Qubit`).
+  The parties' own states are `ctx []`, i.e. unit objects: the map is the `cc` between unit-padding isomorphisms that `monoidal` supplies.
+- **Missing lemmas** (small): `run_readAll` (a run of `readAll` is `case` per field), `cc ≫ readAll = readAll` (the β-law
+  `writeAll_eval_readAll` fused: `cc_comp`'s proof with a non-`cc` tail), and a `run_askQ` for `QCode.toProg` of `askQ`.
+- **Open risk**: the map has to commute from *every* state. If it fails on an unreachable one (a state `QMEAS` can never be in), the
+  claim needs `HomOn` and a normaliser; not yet known, only a full port will tell.
