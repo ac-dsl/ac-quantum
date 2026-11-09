@@ -219,3 +219,14 @@ What is left, in order: (1) bystanders with state `≅ 𝟙` (here `bob`, `sim`,
 (`ideal.eval ≫ (U ◁ hcc) = (V ◁ hcc) ≫ run Xc (alice.answer j)`, stated clean, proved with `eval_answerH`, `case_eq_of_maps`, `rd`-lemmas and the quantum
 facts) and the generic step "goal = frames ∘ content" by `dsimp only [bobS, …]` then `⊗≫`/`monoidal` with the atoms; (3) the adversary leaf with `sim`;
 (4) init; (5) the DSL emits, per claim, the `ofLeaves/ofWrap/ofPar` skeleton and the state lemmas (`N.State_eq`), so a user states only the leaves' maps and per-port content.
+
+## A1/A2 progress, 2026-11-09 (later)
+
+- ac-lang: hybrid `N.res`, the system `N` and hybrid converters are now `@[reducible]` (bodies `N.handle_*`, `N.init` stay sealed);
+  `N.State_eq` emitted. Effect: no `unseal` anywhere, and `rw [eval_answerH, run_answerH, eval_caseAt, run_caseAt]` work by plain `rw`.
+- ac-helpers: `carryUnitIso` (a bystander whose state is ≅ 𝟙 is nothing; uses `Affine`).
+- Probe `../ac-bb84/plans/qlayer_leaf_clean.probe.lean.txt`: alice's clean leaf `Hom ((restrict mH F).restrictL) (attach alice X')`
+  in < 1k heartbeats; its `Prepare` port unfolded to two `Register.case` on the question in ~3k. Next blocker: the LHS `case` is
+  `case f g ≫ …` already absorbed, but the RHS has the `case` behind `(V ◁ h) ≫ α.inv ≫ …` not yet pushed in
+  (`Register.comp_case` after `Category.assoc` should do it); then `case_eq_of_maps (X := Bits n × Bits n)` with `l := 𝟙`,
+  `r := hcc n ≫ λ.inv`. After that, per field: the plan's A3 lemmas (finishH β, `answerH` at written fields, writes past front ops).
