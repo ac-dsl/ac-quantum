@@ -282,3 +282,23 @@ Options (next decision):
   then the party's code with the call replaced by `X`'s handler). Registers never appear in it.
 - **Quantum laws** (step 3): positional laws for `intro`/`dropAt`/`mapAt` (prepare-then-drop at a position is nothing;
   instructions at different positions commute), proved once, applied by `simp` to the per-valuation equations.
+
+## Step 2(A) done (2026-11-09): `QCode.interp` and its run theorem
+
+ac-helpers `Target/Interp.lean`, `Target/InterpRun.lean` (about 600 lines), standard axioms only.
+- `QCode.interp X c v`: the party's code `c` with every question answered by `X : HRes I`'s handler; `X`'s classical
+  fields travel as the Lean value `v`, its quantum fields as a suffix `++ᶜ X.qf` of the context. Questions and answers
+  go through registers (`writeC`/`readC`, preparations of points and looks), the handler runs `extend`ed by the asking
+  code's other values, and `iso` nodes move values and reindex contexts.
+- **`run_toProg_interp`**: from `X`'s fields written holding `v`, running `c` against `X.res` equals evaluating
+  `c.interp X v`, with the fields joined behind and the new fields written at the end. Proved by induction on `c`:
+  - Structural nodes (`prep`/`op`/`drop`/`pair`/`front`/`iso`/`look`/`sample`): one frame lemma each (`backMap_frame`
+    plus `extendHom_*`, `toFront_frame`, `whiskerLeft_run_caseAt`). No braided coherence is needed anywhere.
+  - Questions (`run_askI`, `run_askI_answer`): `askInIso`/`askOutIso` are defined as exactly the arrangement that
+    `callAt` produces (the braid to the front, the associator, the port isos), so that proof is framing (`eval_extend`,
+    `writeAll_whiskerRight`, `whiskerLeft_run_readAll`) plus the step β and the induction hypothesis.
+  - `askC` is `askQ` with no quantum parts (`toProg_askC_eq`).
+- Supporting results: `eval_toProg_comp` (what follows code that asks nothing goes in every branch) and `eval_extend` (code
+  with a context `S` beside is the code extended by `S`).
+- Consequence for normal forms (D): the iso nodes contain braids, so the normaliser must handle wire permutations
+  (`β_`), not only associators and unitors.
