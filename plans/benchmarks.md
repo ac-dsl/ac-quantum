@@ -147,3 +147,19 @@ exactly one component question of the same tag and types). Reverted after measur
 
 Every package builds and tests green under (b). `post_secure`'s adapter fans one `Flush` out to three components, so (b)
 does not apply to it.
+
+## Gate B met (2026-11-10): `qlayer_secure` (`../ac-bb84/ACBB84/Proofs/QLayer.lean`)
+
+Standard axioms; no `erw`, `unseal`, `unfold`, `maxHeartbeats`; default heartbeat limit. The claim's adapter is now a
+relay (ac-lang `genAdapter`).
+
+| Piece | Heartbeats |
+|---|---|
+| alice's leaf | 16,501 |
+| bob's leaf | 24,121 |
+| adversary leaf | 41,869 |
+| ideal side as `HRes` data (`isoIdeal`) | 1,011 |
+| leaf maps through `M` (alice, bob, adversary) | 3,517 + 3,516 + 3,401 |
+| availability (`qlayer_available`) | 19,069 |
+| the claim: skeleton, isomorphisms, both coherence equations | 18,389 |
+| **total** | **131,394** |

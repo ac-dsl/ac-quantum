@@ -355,3 +355,8 @@ coherence around `M` (`monoidal`, after reducing the parties' empty contexts to 
 reads the question register and writes it again for the component. Options: (a) prove it as is (β through frames,
 then match the outer read); (b) generate a one-to-one adapter as a `relay` (ac-lang `genAdapter`; touches every
 claim's `zeta`, classical ones included), after which availability is one converter simulation with no β.
+
+**Gate B met (2026-11-10).** Relay adapters adopted after the probe (option (b)); availability is one converter
+simulation: both sides read the same benign question register once (`case_eq_of_maps`), the rest coherence, with the
+state map a coherence isomorphism (every stack state is a unit; a discard would put two atoms in opposite orders,
+which `monoidal` cannot exchange). `qlayer_secure` proved in ≈131k. Probes deleted.
