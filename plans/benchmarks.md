@@ -131,3 +131,19 @@ No `erw`, no `unseal`, no `unfold`; default heartbeat limit.
 
 The adversary leaf splits every port on all three fields it could read (14 cases, ~2.5k each); splitting on the
 guards instead would roughly halve it. Availability (`σ.comp βR ≈ βF`) is open: see `hybrid-proofs.md`.
+
+## Probe (b), 2026-11-10: one-to-one adapters as relays
+
+Patch: `../ac-lang/plans/adapter_relay.probe.patch` (15 lines in `genAdapter`: a relay when every outside question has
+exactly one component question of the same tag and types). Reverted after measuring.
+
+| Measurement | Eff adapter (now) | relay adapter (b) |
+|---|---|---|
+| claims whose adapter changes | — | `otp_secure` (ac-otp, ac-quantum), `wfwd_secure` (ac-classical test), `qlayer_secure` |
+| pad `otp_secure_holds` (KlPMF, ac-otp) | 42,125 | 41,451 |
+| `trunc_holds` (ac-otp) | 11,505 | 11,506 |
+| pad `otp_secure_Q` (QSys, ac-quantum) | 43,786 | 43,544 |
+| `qlayer_secure` availability | not closed: β for two reads through call frames | **16,104**, no new lemma |
+
+Every package builds and tests green under (b). `post_secure`'s adapter fans one `Flush` out to three components, so (b)
+does not apply to it.
