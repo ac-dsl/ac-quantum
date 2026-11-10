@@ -113,3 +113,21 @@ Probe: `../ac-bb84/plans/qlayer_alice_leaf.probe.lean.txt`. No `erw`, no `unseal
 
 Old route, for comparison: one `Register.case` equation 10–15k without closing it; pushing frames with
 `repeat erw` 1.5M.
+
+## Gate B, security half of `qlayer_secure` (2026-11-10)
+
+Probe: `../ac-bb84/plans/qlayer_secure.probe.lean.txt` (every leaf, both coherence equations; availability `sorry`).
+No `erw`, no `unseal`, no `unfold`; default heartbeat limit.
+
+| Piece | Heartbeats |
+|---|---|
+| alice's leaf (`hom_attach_of_ports`, Prepare) | 16,473 |
+| bob's leaf (`hom_attach_of_ports`, Measure, with init) | 24,079 |
+| adversary leaf (`attach_hom_of_ports`, Take/Put/Pass, with init) | 41,582 |
+| ideal side as `HRes` data (`isoIdeal`) | 1,008 |
+| leaf maps through the one map of states `M` (alice, bob, adversary) | 3,487 + 3,486 + 3,380 |
+| the claim: skeleton, isomorphisms, both coherence equations (`hhP`, `hh`) | 18,438 |
+| **total, security** | **≈112k** |
+
+The adversary leaf splits every port on all three fields it could read (14 cases, ~2.5k each); splitting on the
+guards instead would roughly halve it. Availability (`σ.comp βR ≈ βF`) is open: see `hybrid-proofs.md`.

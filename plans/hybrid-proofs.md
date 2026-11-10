@@ -326,3 +326,32 @@ ac-helpers `Target/Interp.lean`, `Target/InterpRun.lean` (about 600 lines), stan
 - Open for the other leaves: bob (`Measure`: an operation then a look; ideal and real reads of the outcome), the
   adversary leaf (the simulator's asks may hold values aside, `Γr ≠ []`: real braids in `askInIso`), the `hh`
   checks, availability.
+
+## Gate B, 2026-11-10: security proved, availability open
+
+Built (all general, proved once):
+- ac-lang: bodies open by equations (`N.init_eq`, `N.handle_*_eq`); rearrangements use the fewest `front`s (the
+  longest end of the target held in order stays).
+- ac-helpers `Target/LeafE`: the adversary's leaf, `attach_hom_of_ports` (converter on the simulated side). The
+  simulated side does not read the resource's fields first, so they are **pinched** (read and written back; a
+  measurement in QSys, where registers are quantum systems and η fails): a hybrid step absorbs a pinch at both
+  ends, a pinch commutes with every run (`run_pinch`, from ac-core's `run_hom` via `run_comm`), and maps equal
+  after every value written are equal after a pinch. For simulators **without fields** (`hT`, `hq`); the port
+  equations are stated as they will be for one with fields (next: pinch the simulator's fields too, or match its
+  reads by position).
+- ac-helpers `Target/QNorm`: looks (`whiskerLeft_eval_caseAt`) and rearrangements (`intro_toFront`,
+  `intro_toFront_behind`, `toFront_swap`, whiskered forms); `Target/Context`: a unification hint
+  `ctx ?Γ =?= A ⊗ ctx L ↦ ?Γ := A :: L`, without which every law about maps between contexts misses a whiskered
+  instance (Lean unifies explicit arguments first and cannot invert `ctx`).
+- ac-bb84 spec: QMEAS's `Pass` with nothing prepared now does nothing, as QCHAN's (it dropped and re-prepared the
+  inbox: equal on reachable states, not on all, so no simulation existed).
+
+Every leaf's map of states factors through one map `M` (QMEAS's state to QCHAN's), so both coherence equations are
+coherence around `M` (`monoidal`, after reducing the parties' empty contexts to `𝟙_`).
+
+**Availability** (`(sim ∘ relay) ∘ (forward ∘ zeta) ≈ forwardM`): unfolded to morphisms (no `run` left, probe
+`../ac-bb84/plans/qlayer_avail.probe.lean.txt`), it needs β for two reads through the call frames: the claim's
+`adapter` (between the two blockers' outsides, `Flush => Done` both) is generated as classical `Eff` code that
+reads the question register and writes it again for the component. Options: (a) prove it as is (β through frames,
+then match the outer read); (b) generate a one-to-one adapter as a `relay` (ac-lang `genAdapter`; touches every
+claim's `zeta`, classical ones included), after which availability is one converter simulation with no β.
