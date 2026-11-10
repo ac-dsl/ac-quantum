@@ -302,3 +302,27 @@ ac-helpers `Target/Interp.lean`, `Target/InterpRun.lean` (about 600 lines), stan
   with a context `S` beside is the code extended by `S`).
 - Consequence for normal forms (D): the iso nodes contain braids, so the normaliser must handle wire permutations
   (`β_`), not only associators and unitors.
+
+## Gate A' met (2026-11-09): alice's leaf by general theorems
+
+- **Converters as data** (ac-lang): `HConv I J` and `N := N.hconv.conv` for converters between hybrid faces;
+  `HRes.restrictL/R` for a resource's face.
+- **The leaf theorem** (ac-helpers `Target/Leaf.lean`, `hom_attach_of_ports`): `Hom R₁.res (attach Y.conv X.res)` by
+  `leafMap` (read `R₁`'s fields; map its quantum fields by `Φ u`; write `Y`'s and `X`'s fields `F u`), from one
+  equation per port, question and value `u`: `R₁`'s handler, then `Φ` and the finisher = `Φ`, then `Y`'s handler
+  with its questions answered by `X` (`QCode.interp`), then the finisher. No register commutation is needed:
+  `case_eq_of_maps` on the question takes the state map as a map of the right context.
+- **Normal form (D) as positional laws** (`Target/QNorm.lean`): steps at a position are whiskered steps in front
+  (`intro_cons`, `dropAt_cons`, `mapAt_cons`); a value prepared in front commutes with what happens behind it
+  (`intro_whiskerLeft`), a value dropped in front with what happened behind it (`whiskerLeft_dropAt`); prepare then
+  drop is nothing (`intro_dropAt`); the question's and answer's arrangements are reindexings when nothing is held
+  aside and the port isomorphisms are identities (`askInIso_nil`, `askOutIso_nil`); the two finishers agree
+  (`leafFinR_eq`). Every valuation of `Prepare` closes by one `simp only` with these, then `rw [askInIso_nil,
+  askOutIso_nil]` (`simp` does not unify the port's lists there; `rw` does).
+- **Pitfalls found**: elaborate `attachUnitIso` with the converter and `Iso.refl α.State` explicit, and build an
+  isomorphism's fields after its target is known (`refine … ?iso`, then the fields): with metavariables left
+  there, unification hit 150 s or the recursion limit. Never close `R.init ≫ 𝟙 = S.init` by `rfl` on `QSys`
+  (it unfolds the model's composition): `Category.comp_id _`.
+- Open for the other leaves: bob (`Measure`: an operation then a look; ideal and real reads of the outcome), the
+  adversary leaf (the simulator's asks may hold values aside, `Γr ≠ []`: real braids in `askInIso`), the `hh`
+  checks, availability.

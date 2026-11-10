@@ -98,3 +98,18 @@ What remains for the general route (not done): abstract ac-classical's `toPMF`, 
 `KlPMF.toPMF` are two copies of one definition); a `ClassicalKernels C` class with fields `toPMF`-reading,
 `res_equiv_of_coupling`, would let one `by_coupling` serve both. Needs the user's decision (touches
 ac-classical).
+
+## Gate A': alice's leaf of `qlayer_secure` (2026-11-09)
+
+Probe: `../ac-bb84/plans/qlayer_alice_leaf.probe.lean.txt`. No `erw`, no `unseal`, default heartbeat limit.
+
+| Piece | Heartbeats |
+|---|---|
+| peel of the claim to the leaves (`ofLeaves`, `ofWrap`, `ofPar`) | ~720 |
+| `leafA`: init and the `Prepare` port, every valuation (`hom_attach_of_ports`, `QNorm` laws) | 16,339 |
+| of which the port (all valuations) | ~13.7k |
+| ideal side as `HRes` data (`isoIdeal`) | 1,008 |
+| the claim with alice's leaf plugged in (other leaves `sorry`) | 1,676 |
+
+Old route, for comparison: one `Register.case` equation 10–15k without closing it; pushing frames with
+`repeat erw` 1.5M.
