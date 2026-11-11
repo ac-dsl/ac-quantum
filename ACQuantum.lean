@@ -5,3 +5,5 @@ import ACQuantum.Embed.Whisker
 import ACQuantum.Embed.Coupling
 import ACQuantum.Qubit
 import ACQuantum.Qubits
+import ACQuantum.Entropy
+import ACQuantum.Assumptions

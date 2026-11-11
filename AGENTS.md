@@ -18,7 +18,16 @@ ac-classical** (`Coupling`). The whole one-time pad claim (security and availabi
 `QSys` in 44k heartbeats by ac-classical's own `by_coupling` (`ACQuantumTest/Otp/Couple.lean`), standard axioms only. `toPMF` is
 ac-classical's, defined once for any model; `QSys` is an instance of its class `ClassicalKernels`.
 `Qubit.lean` (gates, twirl, `prep`/`meas` in a basis with the match/mismatch facts) and `Qubits.lean`
-(`n` qubits, `hads`, `prepBB84`, `measBB84`) are BB84's quantum bricks. Ported from `../old/AC_DSL/models/quantum` (`MatrixMap`, `Model`, `Register`,
+(`n` qubits, `hads`, `prepBB84`, `measBB84`) are BB84's quantum bricks.
+**Smooth entropies** (`Entropy.lean`, 2026-11-11) are Tomamichel–Leverrier's (arXiv:1506.08458 §2) on physlib's
+`HermitianMat`, in nats, `EReal`-valued:
+- sub-normalized states, the generalized fidelity and purified distance;
+- `Hmin` and `Hmax` (fidelity form), and their smooth versions;
+- cq states by blocks (`cq`), with `restrict` and `prob`.
+
+Proved there: the support bound `Hmax_diagonal_le`.
+**The facts BB84's secrecy assumes** are in `Assumptions.lean`, as definitions (`QIFacts`, `SamplingBound`), never
+axioms. Design and checks are in `plans/assumptions.md`. Ported from `../old/AC_DSL/models/quantum` (`MatrixMap`, `Model`, `Register`,
 `Uniform`); the old matrix-unit evaluators are not ported (matrices are reached only through the
 folded lemmas `mm_unitary`, `mm_point`, `mm_unif`, `mm_discard`, `mm_case_leftUnitor`, `mm_iota`).
 
