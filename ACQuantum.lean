@@ -7,5 +7,6 @@ import ACQuantum.Qubit
 import ACQuantum.Qubits
 import ACQuantum.Distance
 import ACQuantum.Release
+import ACQuantum.ReleaseGap
 import ACQuantum.Entropy
 import ACQuantum.Assumptions
