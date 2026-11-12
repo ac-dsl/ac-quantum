@@ -26,6 +26,15 @@ ac-classical's, defined once for any model; `QSys` is an instance of its class `
 - cq states by blocks (`cq`), with `restrict` and `prob`.
 
 Proved there: the support bound `Hmax_diagonal_le`.
+**The bridge from states to distinguishers** (2026-11-12, `Distance.lean`, `Release.lean`, `ReleaseGap.lean`):
+- the trace norm, its contraction under channels, and a verdict seeing at most half of it;
+- `Budget.dist_le`: two resources that differ at one step are ε-close to every distinguisher if a budget (a function
+  of the joint state) covers how far their runs drift. Branches on any register instance are read through the model's
+  (`finite_of_register`, ac-helpers `Core.Transfer`).
+- `Budget.ofRelease`: the budget is the gap a release would open now; a protocol shows only a start bound and per-step
+  facts.
+- Measured: `run_le` 21.8k heartbeats, `dist_le` 4.0k. Standard axioms.
+
 **The facts BB84's secrecy assumes** are in `Assumptions.lean`, as definitions (`QIFacts`, `SamplingBound`), never
 axioms. Design and checks are in `plans/assumptions.md`. Ported from `../old/AC_DSL/models/quantum` (`MatrixMap`, `Model`, `Register`,
 `Uniform`); the old matrix-unit evaluators are not ported (matrices are reached only through the

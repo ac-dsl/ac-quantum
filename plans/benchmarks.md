@@ -163,3 +163,13 @@ relay (ac-lang `genAdapter`).
 | availability (`qlayer_available`) | 19,069 |
 | the claim: skeleton, isomorphisms, both coherence equations | 18,389 |
 | **total** | **131,394** |
+
+## The bridge (2026-11-12)
+
+| Piece | Heartbeats |
+|---|---|
+| `finite_of_register` | 2,421 |
+| `Budget.run_le` (induction on programs) | 21,825 |
+| `Budget.dist_le` | 4,021 |
+
+Sizes: `Distance.lean` 128 lines, `Release.lean` 209, `ReleaseGap.lean` ~190, ac-helpers `Core/Transfer.lean` 55.
