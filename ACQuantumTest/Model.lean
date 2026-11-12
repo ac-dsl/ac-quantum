@@ -24,5 +24,7 @@ theorem classicalInst : Nonempty (ACLang.Classical QSys) := ⟨inferInstance⟩
 -- What is proved about smooth entropies; the assumptions (`ACQuantum.Assumptions`) are definitions.
 #print axioms ACQuantum.Hmax_diagonal_le
 #print axioms ACQuantum.cq_diagonal
+#print axioms ACQuantum.traceNorm_map_le
+#print axioms ACQuantum.QSys.abs_prob_comp_sub_le
 
 end
