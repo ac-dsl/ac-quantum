@@ -6,5 +6,6 @@ import ACQuantum.Embed.Coupling
 import ACQuantum.Qubit
 import ACQuantum.Qubits
 import ACQuantum.Distance
+import ACQuantum.Release
 import ACQuantum.Entropy
 import ACQuantum.Assumptions

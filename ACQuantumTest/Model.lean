@@ -26,5 +26,7 @@ theorem classicalInst : Nonempty (ACLang.Classical QSys) := ⟨inferInstance⟩
 #print axioms ACQuantum.cq_diagonal
 #print axioms ACQuantum.traceNorm_map_le
 #print axioms ACQuantum.QSys.abs_prob_comp_sub_le
+#print axioms ACQuantum.QSys.Budget.dist_le
+#print axioms ACQuantum.QSys.finite_of_register
 
 end
