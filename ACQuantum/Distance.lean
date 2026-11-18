@@ -104,6 +104,27 @@ theorem stateOf_comp {X Y : QSys} (p : 𝟙_ QSys ⟶ X) (f : X ⟶ Y) :
     stateOf (p ≫ f) = DFunLike.coe (F := CPTPMap X Y ℂ) f (stateOf p) :=
   CPTPMap.compose_eq _
 
+/-- A preparation followed by a map, read on matrices. -/
+theorem stateOf_m_comp {X Y : QSys} (p : 𝟙_ QSys ⟶ X) (f : X ⟶ Y) : (stateOf (p ≫ f)).m = mm f (stateOf p).m := by
+  rw [stateOf_comp, CPTPMap.mat_coe_eq_apply_mat]
+
+/-- A preparation's state is its map applied to the trivial state. -/
+theorem stateOf_m_eq {X : QSys} (p : 𝟙_ QSys ⟶ X) : (stateOf p).m = mm p (stateOf (𝟙 (𝟙_ QSys))).m := by
+  rw [← stateOf_m_comp, Category.id_comp]
+
+open scoped Kronecker in
+/-- **A register prepared in front**, on matrices: `|v⟩⟨v| ⊗ M`. -/
+theorem mm_point_whiskerRight {V : Type} [Finite V] [Nonempty V] (v : V) {R : QSys} (M : Matrix R R ℂ) :
+    mm (AC.Register.point v ▷ R) (mm (λ_ R).inv M) =
+      (Matrix.single v v 1 : Matrix (AC.reg QSys V) (AC.reg QSys V) ℂ) ⊗ₖ M := by
+  have e : MatrixMap.submatrix ℂ (Equiv.punitProd R) M = (1 : Matrix (𝟙_ QSys) (𝟙_ QSys) ℂ) ⊗ₖ M := by
+    ext ⟨u, i⟩ ⟨u', j⟩
+    simp [Matrix.kroneckerMap_apply]
+  simp only [mm_leftUnitor_inv, mm_whiskerRight, e, register_point]
+  rw [MatrixMap.kron_map_of_kron_state]
+  erw [prepare_map]
+  rfl
+
 /-- **A verdict tells two preparations apart at most by half their trace distance**, whatever channel it
 applies first. -/
 theorem abs_prob_comp_sub_le {X : QSys} (p q : 𝟙_ QSys ⟶ X) (f : X ⟶ AC.reg QSys Bool) :

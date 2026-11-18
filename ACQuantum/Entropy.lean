@@ -89,6 +89,25 @@ theorem cq_diagonal (p : X → D → ℝ) : (cq fun x => diagonal ℂ (p x)) = d
     Matrix.diagonal_apply, Pi.single_apply, Prod.mk.injEq]
   by_cases hx : x = x' <;> by_cases hy : y = y' <;> simp [hx, hy]
 
+/-- The trace of a sum is the sum of the traces. -/
+theorem trace_finset_sum {ι : Type*} (s : Finset ι) (f : ι → HermitianMat D ℂ) :
+    (∑ i ∈ s, f i).trace = ∑ i ∈ s, (f i).trace := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp [trace_zero]
+  | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, trace_add, ih]
+
+/-- A cq state's trace is the sum of its blocks'. -/
+theorem trace_cq (ρ : X → HermitianMat D ℂ) : (cq ρ).trace = ∑ x, (ρ x).trace := by
+  simp only [cq, trace_finset_sum, trace_kronecker, trace_diagonal]
+  simp [Pi.single_apply]
+
+/-- Positive blocks make a positive cq state. -/
+theorem cq_nonneg {ρ : X → HermitianMat D ℂ} (h : ∀ x, 0 ≤ ρ x) : 0 ≤ cq ρ :=
+  Finset.sum_nonneg fun x _ => kronecker_nonneg (by
+    rw [zero_le_iff, diagonal_mat]
+    exact Matrix.PosSemidef.diagonal fun i => by simp only [Pi.single_apply]; split_ifs <;> simp) (h x)
+
 /-! ## Max-entropy is at most the log of the support
 
 TL17 bounds the max-entropy of the raw key given Bob's string by the log of the number of strings within the

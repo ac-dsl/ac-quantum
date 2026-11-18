@@ -25,7 +25,7 @@ ac-classical's, defined once for any model; `QSys` is an instance of its class `
 - `Hmin` and `Hmax` (fidelity form), and their smooth versions;
 - cq states by blocks (`cq`), with `restrict` and `prob`.
 
-Proved there: the support bound `Hmax_diagonal_le`.
+Proved there: the support bound `Hmax_diagonal_le`; a cq state's trace and positivity (`trace_cq`, `cq_nonneg`).
 **The bridge from states to distinguishers** (2026-11-12, `Distance.lean`, `Release.lean`, `ReleaseGap.lean`):
 - the trace norm, its contraction under channels, and a verdict seeing at most half of it;
 - `Budget.dist_le`: two resources that differ at one step are ε-close to every distinguisher if a budget (a function
@@ -38,6 +38,8 @@ Proved there: the support bound `Hmax_diagonal_le`.
   steps read different fields: over arbitrary states a read (a dephasing) on one side only keeps the gap open, so
   `ofRelease`'s step obligation is false (T4: the honest `Get` reads the seed, the ideal one does not).
 - Measured: `run_le` 21.8k heartbeats, `dist_le` 4.0k. Standard axioms.
+- Reading preparations on matrices (`Distance.lean`): `stateOf_m_comp`, `stateOf_m_eq`, and a register prepared in
+  front is `|v⟩⟨v| ⊗ M` (`mm_point_whiskerRight`).
 
 **The facts BB84's secrecy assumes** are in `Assumptions.lean`, as definitions (`QIFacts`, `SamplingBound`), never
 axioms. Design and checks are in `plans/assumptions.md`. Ported from `../old/AC_DSL/models/quantum` (`MatrixMap`, `Model`, `Register`,
