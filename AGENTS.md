@@ -33,6 +33,10 @@ Proved there: the support bound `Hmax_diagonal_le`.
   (`finite_of_register`, ac-helpers `Core.Transfer`).
 - `Budget.ofRelease`: the budget is the gap a release would open now; a protocol shows only a start bound and per-step
   facts.
+- `Budget.ofReleaseFix` (2026-11-18): the same, on the states a map `pin` fixes (typically a pinch of the classical
+  fields no step writes): the start must be fixed by it and the ideal steps commute with it. Needed when the two worlds'
+  steps read different fields: over arbitrary states a read (a dephasing) on one side only keeps the gap open, so
+  `ofRelease`'s step obligation is false (T4: the honest `Get` reads the seed, the ideal one does not).
 - Measured: `run_le` 21.8k heartbeats, `dist_le` 4.0k. Standard axioms.
 
 **The facts BB84's secrecy assumes** are in `Assumptions.lean`, as definitions (`QIFacts`, `SamplingBound`), never
