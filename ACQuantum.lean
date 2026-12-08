@@ -11,3 +11,5 @@ import ACQuantum.ReleaseGap
 import ACQuantum.Entropy
 import ACQuantum.Assumptions
 import ACQuantum.Fidelity
+import ACQuantum.TL17
+import ACQuantum.Switch

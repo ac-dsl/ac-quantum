@@ -83,7 +83,6 @@ theorem releaseGap_map {A A' : QSys} (f : A ⟶ A') {σ : Matrix (A ⊗ S : QSys
   exact traceNorm_mm_le _ ((isHermitian_mm _ hσ).sub (isHermitian_mm _ hσ))
 
 
-set_option maxRecDepth 4000 in
 omit [Fintype X] [DecidableEq X] [Fintype L] [DecidableEq L] [Fintype R] [DecidableEq R] in
 /-- Work on the state commutes with a branch of the distinguisher's. -/
 theorem branchMM_whiskerLeft {X : Type} [Fintype X] [DecidableEq X] [Nonempty X] {A L R : QSys}
@@ -93,9 +92,8 @@ theorem branchMM_whiskerLeft {X : Type} [Fintype X] [DecidableEq X] [Nonempty X]
       (L ◁ (sys X ◁ (R ◁ r))) =
       (A ◁ r) ≫ (f ▷ T) ≫ (α_ L (sys X ⊗ R) T).hom ≫ (L ◁ (α_ (sys X) R T).hom) := by
     rw [← Category.assoc (A ◁ r), whisker_exchange]
-    simp only [Category.assoc]
-    congr 1
-    monoidal
+    simp only [Category.assoc, ← MonoidalCategory.whiskerLeft_comp, ← associator_naturality_right]
+    simp only [MonoidalCategory.whiskerLeft_comp, ← associator_naturality_right_assoc]
   simp only [branchMM, LinearMap.comp_apply]
   rw [← LinearMap.comp_apply (mm ((L ⊗ R) ◁ r)), ← mm_comp, ← associator_inv_naturality_right, mm_comp,
     LinearMap.comp_apply]
@@ -103,9 +101,12 @@ theorem branchMM_whiskerLeft {X : Type} [Fintype X] [DecidableEq X] [Nonempty X]
   rw [mm_whiskerLeft, ← LinearMap.comp_apply, ← select_natural]
   simp only [LinearMap.comp_apply]
   congr 1
-  change mm (L ◁ (sys X ◁ (R ◁ r))) (mm ((f ▷ S) ≫ (α_ L (sys X ⊗ R) S).hom ≫ (L ◁ (α_ (sys X) R S).hom)) σ) = _
-  rw [← LinearMap.comp_apply, ← mm_comp, ← LinearMap.comp_apply, ← mm_comp]
-  congr 2
+  have hX : MatrixMap.kron (MatrixMap.id X ℂ) (mm (R ◁ r)) = mm (sys X ◁ (R ◁ r)) :=
+    (mm_whiskerLeft (sys X) (R ◁ r)).symm
+  have hL : MatrixMap.kron (MatrixMap.id L.carrier ℂ) (mm (sys X ◁ (R ◁ r))) =
+      mm (L ◁ (sys X ◁ (R ◁ r))) := (mm_whiskerLeft L (sys X ◁ (R ◁ r))).symm
+  rw [hX, hL, ← LinearMap.comp_apply, ← mm_comp, ← LinearMap.comp_apply, ← mm_comp]
+  exact congrArg (fun g => mm g σ) (by simpa only [Category.assoc] using hG)
 
 /-- A branch on a register splits the gap. -/
 theorem releaseGap_branch {X : Type} [Fintype X] [DecidableEq X] [Nonempty X] {A L R : QSys}

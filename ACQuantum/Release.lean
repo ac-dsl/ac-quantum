@@ -20,7 +20,7 @@ happened now, for the states a run can reach (`Reach`). That a distinguisher may
 the release is why the budget is a function of the state, not a fixed `2ε` per branch.
 -/
 import ACQuantum.Distance
-import ACHelpers.Core.Transfer
+import AC.System.Transfer
 import Mathlib.Tactic.CategoryTheory.Monoidal.Basic
 
 open CategoryTheory MonoidalCategory
@@ -173,8 +173,16 @@ theorem Budget.run_le (B : Budget init step₁ step₂ ε) : ∀ {A D : QSys} (p
       refine (traceNorm_sum_le _ _).trans ((Finset.sum_le_sum fun x _ => ?_).trans hbr.2)
       rw [mm_comp (α_ L Rc S).inv (AC.run ⟨S, init, step₁⟩ (k x)), LinearMap.comp_apply,
         mm_comp (α_ L Rc S).inv (AC.run ⟨S, init, step₂⟩ (k x)), LinearMap.comp_apply]
-      have := Budget.run_le B (k x) _ (hbr.1 x)
-      set_option maxRecDepth 2000 in exact this
+      have harg : mm (α_ L Rc S).inv (select x (mm ((f ≫ AC.Register.transfer I (regOf X) L Rc) ▷ S ≫
+          (α_ L ((regOf X).obj ⊗ Rc) S).hom ≫ L ◁ (α_ (regOf X).obj Rc S).hom) σ)) =
+          branchMM (S := S) (f ≫ AC.Register.transfer I (regOf X) L Rc) x σ := by
+        simp only [branchMM, LinearMap.comp_apply]
+        apply congrArg (mm (α_ L Rc S).inv)
+        apply congrArg (select x)
+        apply congrArg (fun g => mm g σ)
+        rfl
+      rw [harg]
+      exact Budget.run_le B (k x) _ (hbr.1 x)
 
 
 /-- **Two resources that differ at one step are `ε`-close to every distinguisher**, if a budget of `2ε`

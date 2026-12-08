@@ -32,6 +32,7 @@ instance : ACLang.Classical QSys where
   canBool := ⟨inferInstance, inferInstance⟩
   canOption _ h := ⟨haveI := h.1; inferInstance, inferInstance⟩
   canProd _ _ h h' := ⟨haveI := h.1; haveI := h'.1; inferInstance, haveI := h.2; haveI := h'.2; inferInstance⟩
+  canEquiv e h := ⟨haveI := h.1; Finite.of_equiv _ e, h.2.map e⟩
 
 instance (X : Type) [Finite X] [Nonempty X] : ACLang.CanHold QSys X := ⟨⟨inferInstance, inferInstance⟩⟩
 

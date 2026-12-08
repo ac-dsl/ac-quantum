@@ -5,7 +5,6 @@ The specification of `ac-otp/ACOtp/Lang.lean`, unchanged, read in `QSys`: every 
 register of the quantum model, every draw the maximally mixed state.
 -/
 import ACLang
-import ACHelpers
 import ACQuantum.Classical
 
 open AcSpec ACLang ACQuantum

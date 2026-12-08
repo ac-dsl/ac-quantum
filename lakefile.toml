@@ -15,10 +15,6 @@ packagesDir = "../ac-core/.lake/packages"
 name = "ACLang"
 path = "../ac-lang"
 
-[[require]]
-name = "ACHelpers"
-path = "../ac-helpers"
-
 # Classical code is proved in `KlPMF` (ac-classical's coupling tactics) and transferred here
 # (`ACQuantum.Embed`). Only the model root is used: VCVio is not loaded.
 [[require]]

@@ -7,7 +7,7 @@ when a kernel from one's state to the other's commutes with their preparations a
 (`fused_simp`, over `toPMF`) are the classical ones; proved by `equiv_of_homOn`, with `ι` of the kernels
 as the state maps, and the steps and preparations read as kernels (`Reading`).
 -/
-import ACHelpers.Core.Unfold
+import AC.System.Unfold
 import ACQuantum.Embed.Reading
 import ACQuantum.Embed.Whisker
 
