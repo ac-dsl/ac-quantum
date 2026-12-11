@@ -6,7 +6,12 @@ For agents picking up work on the AC stack. The working rules for every package 
 
 ## State
 
-Phases 0–4 and the classical-kernel abstraction landed 2026-11-04/05 (uncommitted); toys and BB84 in `../ac-bb84`; the run is reported in `plans/REPORT.md`; benchmark numbers in `plans/benchmarks.md`.
+All committed. The model, the qubit bricks and the kernel embedding landed 2026-11-04 (`b69b333`); smooth
+entropies and the bridge to distinguishers 2026-11-11/18; `Fidelity` 2026-11-26 (`7e19010`); `Switch`, `TL17` and
+the EPR and measurement lemmas of `Qubits` 2026-12-08 (`2cd9a54`, which also dropped ac-helpers, `plans/` and the
+benchmarks). With them **BB84 is proved end to end from `QIFacts` and `SamplingBound`** (`../ac-bb84`,
+`bb84_secure_from_assumptions`, standard axioms). The run report and benchmark numbers are
+`plans/REPORT.md` and `plans/benchmarks.md` in history.
 `ACQuantum.QSys` is an `AC.Model`: finite nonempty types and physlib's `CPTPMap`, `AC.Affine` by
 `destroy`, registers by the pinching sum (`Register`), `Accept` as the diagonal entry, `ACLang.Uniform`
 as the maximally mixed state, `ACLang.Classical` holding the finite nonempty types (`Classical`).
@@ -41,6 +46,18 @@ Proved there: the support bound `Hmax_diagonal_le`; a cq state's trace and posit
 - Reading preparations on matrices (`Distance.lean`): `stateOf_m_comp`, `stateOf_m_eq`, and a register prepared in
   front is `|v⟩⟨v| ⊗ M` (`mm_point_whiskerRight`).
 
+**From adaptive distinguishers to one state** (2026-12-08, `Switch.lean`): `dist_le_of_bad_switch` (two worlds that
+agree until a bad event, bounded by a nonnegative supermartingale) and `dist_le_of_phase_switch` (an irreversible
+switch at one port: any adaptive distinguisher's advantage is a single sub-normalized pre-switch state's), for
+resources whose classical register stays pinched.
+**TL17's secrecy bound** (2026-12-08, `TL17.lean`): `tl17_single_shot`, the single-shot bound of
+Tomamichel–Leverrier (Thm. 3, §7, `δ = 0`, `r = 0`) for any sub-normalized state, from `QIFacts` and
+`SamplingBound`; with `tl17_hmax_le`, reindexing invariance of the entropies, post-measurement and `cq` lemmas,
+and Hamming-ball volume. `Qubits` gained the EPR state `eprN`, honest measurement (`prepBB84_measBB84_honest`),
+`eprN_meas_case`, and the BB84 measurement operators (`bb84Kraus`) for the overlap `c = 2^{-m}`.
+**Fidelity** (2026-11-26, `Fidelity.lean`): root and generalized fidelity and the purified distance are symmetric,
+also for sub-normalized states (`purifiedDist_comm_subnormal`).
+
 **The facts BB84's secrecy assumes** are in `Assumptions.lean`, as definitions (`QIFacts`, `SamplingBound`), never
 axioms. Design and checks are in `plans/assumptions.md`. Ported from `../old/AC_DSL/models/quantum` (`MatrixMap`, `Model`, `Register`,
 `Uniform`); the old matrix-unit evaluators are not ported (matrices are reached only through the
@@ -56,6 +73,11 @@ folded lemmas `mm_unitary`, `mm_point`, `mm_unif`, `mm_discard`, `mm_case_leftUn
   `ForMathlib/HermitianMat/CFC`): import narrowly and check `#print axioms` on headline theorems.
 - `lake update physlib` ends with "mathlib: failed to fetch cache" (its post-update hook wants a `cache`
   binary this stack never builds). Harmless: the manifest is written and the pins are unchanged.
+
+## Pending
+
+- Discharging `QIFacts` and `SamplingBound`, which BB84's theorem takes as hypotheses: the staged plan is in
+  `../ac-bb84/AGENTS.md` (§ Plan). The quantum results belong here or upstream in physlib.
 
 ## Findings
 
@@ -82,7 +104,7 @@ folded lemmas `mm_unitary`, `mm_point`, `mm_unif`, `mm_discard`, `mm_case_leftUn
 
 - **Security in ac-core's terms only.** A trace-distance bound is a lemma that yields an ε-2-cell, never a
   notion of security of its own.
-- **No `maxHeartbeats 0`** (`build.sh` refuses it); benchmarks are temporary (`ACQuantumTest/Bench`).
+- **No `maxHeartbeats 0`** (`build.sh` refuses it); benchmarks are temporary (the last ones, `ACQuantumTest/Bench`, were removed in `2cd9a54`).
 - **Classical code is proved in `KlPMF` and transferred** by one general theorem (`Embed`), not re-proved
   per protocol.
 - **Static corruption only.** Quantum adaptive corruption is open research (`../ac-core/AGENTS.md`).
