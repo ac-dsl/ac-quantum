@@ -2,7 +2,7 @@
 
 For agents picking up work on the AC stack. The working rules for every package are in
 `../ac-core/AGENTS.md` (§ Working on the stack); read them first. What a model package owes is in
-`../ac-core/AGENTS.md` and `../ac-lang/AGENTS.md` (§ Requirements). The plan is `plans/roadmap.md`.
+`../ac-core/AGENTS.md` and `../ac-lang/AGENTS.md` (§ Requirements). `plans/` was dropped in `2cd9a54`: a `plans/X.md` named below is read with `git show 2cd9a54~1:plans/X.md`.
 
 ## State
 
@@ -30,7 +30,7 @@ Proved there: the support bound `Hmax_diagonal_le`; a cq state's trace and posit
 - the trace norm, its contraction under channels, and a verdict seeing at most half of it;
 - `Budget.dist_le`: two resources that differ at one step are ε-close to every distinguisher if a budget (a function
   of the joint state) covers how far their runs drift. Branches on any register instance are read through the model's
-  (`finite_of_register`, ac-helpers `Core.Transfer`).
+  (`finite_of_register`, ac-core `AC.System.Transfer`).
 - `Budget.ofRelease`: the budget is the gap a release would open now; a protocol shows only a start bound and per-step
   facts.
 - `Budget.ofReleaseFix` (2026-11-18): the same, on the states a map `pin` fixes (typically a pinch of the classical
@@ -46,7 +46,7 @@ axioms. Design and checks are in `plans/assumptions.md`. Ported from `../old/AC_
 `Uniform`); the old matrix-unit evaluators are not ported (matrices are reached only through the
 folded lemmas `mm_unitary`, `mm_point`, `mm_unif`, `mm_discard`, `mm_case_leftUnitor`, `mm_iota`).
 
-- **Dependencies.** ACLang, ACHelpers, ACClassical (the model root: VCVio is in the manifest, because
+- **Dependencies.** ACLang, ACClassical (the model root: VCVio is in the manifest, because
   ACClassical requires it, but is built only by modules importing `ACClassical.VCVio.*`), and physlib
   `v4.34.0` (`58d73eb`) from git, on the stack's Mathlib `5ed2965`. physlib brings `doc-gen4` and its
   dependencies into the shared `packagesDir` (`../ac-core/.lake/packages`).

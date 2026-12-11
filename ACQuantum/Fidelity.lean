@@ -1,6 +1,6 @@
 import ACQuantum.Entropy
 
-/-! Purified-distance symmetry for sub-normalized states (gap G0 of `ac-bb84/plans/post_secure.md`, gate P3b). -/
+/-! Purified-distance symmetry for sub-normalized states (gap G0 of ac-bb84's former `plans/post_secure.md`, gate P3b). -/
 
 open HermitianMat
 open scoped ComplexOrder
