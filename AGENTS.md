@@ -76,8 +76,11 @@ folded lemmas `mm_unitary`, `mm_point`, `mm_unif`, `mm_discard`, `mm_case_leftUn
 
 ## Pending
 
-- Discharging `QIFacts` and `SamplingBound`, which BB84's theorem takes as hypotheses: the staged plan is in
-  `../ac-bb84/AGENTS.md` (§ Plan). The quantum results belong here or upstream in physlib.
+- Discharging the sole remaining hypothesis `UncertaintyRelation` (TL17 Prop. 4, stage 5 in `../ac-bb84/AGENTS.md`).
+  The other six hypotheses in `Assumptions.lean` are now discharged unconditionally from Lean's standard axioms:
+  `Sampling.lean` (`samplingBound_holds`), `Smoothing.lean` (`smoothingEvent_holds`), `PurifiedDist.lean` (Uhlmann,
+  CPTP/projection monotonicity, Fuchs–van de Graaf, Uhlmann extension), `LeftoverHash.lean` (`leftoverHash_holds`),
+  and `SmoothToolkit.lean` (`dataProcessing_holds`, `chainRule_holds`, `restrictEvent_holds`, `QIFacts.ofUncertainty`).
 
 ## Findings
 

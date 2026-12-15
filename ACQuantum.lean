@@ -11,6 +11,11 @@ import ACQuantum.ReleaseGap
 import ACQuantum.Entropy
 import ACQuantum.Assumptions
 import ACQuantum.Fidelity
+import ACQuantum.Sampling
+import ACQuantum.Smoothing
+import ACQuantum.PurifiedDist
+import ACQuantum.LeftoverHash
+import ACQuantum.SmoothToolkit
 import ACQuantum.TL17
 import ACQuantum.Switch
 import ACQuantum.Route
