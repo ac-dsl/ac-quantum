@@ -12,23 +12,14 @@ checked with `#print axioms`. Static corruption only; quantum adaptive corruptio
 
 ## An example
 
-Classical code is a kernel, so a classical specification means the same in both models, and is
-proved by the same tactic. The one-time pad of [`ac-otp`](../ac-otp), unchanged, on `QSys`
-(`ACQuantumTest/Otp/`):
-
-```lean
-model ACQuantum.QSys
--- KEY, AUT, SEC, otp, otp_secure: the text of ac-otp/ACOtp/Lang.lean
-
-theorem otp_secure_Q : otp_secure.statement G := by
-  by_coupling (κG G) up to (νG G) [SEC, otp_secure, KEY, AUT, otp, deliverA, deliverS] with c s r
-  all_goals first
-    | simp [sub_sub_cancel]
-    | (rw [← bind_uniform_equiv (Equiv.addLeft s)]; simp)
-```
+Classical code is a kernel (`ACClassical.ClassicalKernels QSys`), so a model-generic classical
+specification written in [`ac-otp`](../ac-otp) (`model C`) instantiates directly on `QSys` without
+copying a single line (e.g. `ACOtp.Lang.otp_secure_holds (C := QSys)` and
+`ACOtp.Lang.otp_abort_secure_holds (C := QSys)`). See `ACQuantumTest/Coupling.lean` for a small
+self-contained `by_coupling` regression test on `QSys`.
 
 A quantum specification uses the bricks of `Qubit.lean` and `Qubits.lean` (`prepBB84`, `measBB84`,
-`vacuum`, Paulis); see [`ac-bb84`](../ac-bb84), the example this package was built for.
+`vacuum`, Paulis); see [`ac-qkd`](../ac-qkd) and [`ac-bb84`](../ac-bb84).
 
 ## What is here
 
@@ -36,6 +27,7 @@ A quantum specification uses the bricks of `Qubit.lean` and `Qubits.lean` (`prep
 |---|---|
 | `Model`, `MatrixMap`, `Register`, `Uniform`, `Classical` | `QSys` as an `AC.Model`: tensor of channels, `destroy` as the affine structure, registers by pinching, uniform draws as the maximally mixed state |
 | `Embed.*` | classical code as a channel (`iota`); a classical resource's steps *are* `iota` of its `PMF` code; `res_equiv_of_coupling`: ac-classical's couplings hold on `QSys` with the same hypotheses |
+| `Route` | generic `QSys` matrix-map routing, `Unit`-register collapse (`regUnitIso`, `case_unit`, `writePUnitIso`), `HSystem` parallel/fusion/switch proof helpers (`qMid`, `sumFlatRel`, `parRestrictIso`, `pairFusedHom`, `pinX`, `expectV`) |
 | `Qubit`, `Qubits` | gates, twirl, preparation and measurement in a basis; `n` qubits, BB84's `prepBB84`/`measBB84` |
 | `Distance`, `Release`, `ReleaseGap`, `Switch` | from states to distinguishers: trace norm and its contraction; a budget on how far two runs drift bounds every distinguisher; adaptive distinguishers reduced to one single-shot state |
 | `Entropy`, `Fidelity` | Tomamichel–Leverrier's smooth min/max-entropies, sub-normalized states, generalized fidelity, purified distance |
@@ -47,12 +39,15 @@ A quantum specification uses the bricks of `Qubit.lean` and `Qubits.lean` (`prep
 ## Building
 
 ```
-./build.sh        # diagnostics only
+./build.sh        # fetches Mathlib & Physlib caches on first run, shows only diagnostics
 ./build.sh test   # the tests (ACQuantumTest)
 ```
 
-Clean build: physlib's `QuantumInfo` slice about 5 min, this package about 25 s. Requires `ac-lang`,
-`ac-classical` and physlib `v4.34.0`.
+If you run `lake build` directly or open the repository in an editor before building, run
+`lake exe cache get` first — `physlib` imports `Mathlib` in full, so without the cache Lake will
+compile all of Mathlib from source. Clean build of this package (with caches): about 25 s (without
+Physlib's cache, `QuantumInfo` adds about 5 min). Requires `ac-lang`, `ac-classical` and physlib
+`v4.34.0`.
 
 ## Where it sits
 
