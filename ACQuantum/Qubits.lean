@@ -336,6 +336,175 @@ theorem eprN_meas_case {n : ℕ} (θ : Bits n) {D : QSys} (k : Bits n → (Qubit
     simp
   exact congrArg₂ (· * star ·) (hsum_b.trans (hbm_sym x b)) (hbm_sym x b')
 
+/-- **Honest BB84 measurement in arbitrary bases**: preparing `x` in basis `θ` and measuring in basis
+`θ'` agrees with `x` at every position where `θ i = θ' i` and yields an independent uniform bit at
+every position where `θ i ≠ θ' i`. -/
+theorem prepBB84_measBB84_case {n : ℕ} (x θ θ' : Bits n) {D : QSys}
+    (k : Bits n → (𝟙_ QSys ⟶ D)) :
+    AC.Register.case (L := 𝟙_ QSys) (R := 𝟙_ QSys)
+      ((prepBB84 x θ ≫ measBB84 θ') ≫ (λ_ (AC.reg QSys (Bits n))).inv ≫
+        (𝟙_ QSys ◁ (ρ_ (AC.reg QSys (Bits n))).inv))
+      (fun y => (λ_ (𝟙_ QSys)).hom ≫ k y) =
+    ACLang.sample (C := QSys) (Bits n)
+      (fun r => k (fun i => if θ i == θ' i then x i else r i)) := by
+  apply QSys.hom_ext
+  change QSys.mm _ = QSys.mm _
+  refine mm_ext fun u v => ?_
+  obtain ⟨⟩ := u; obtain ⟨⟩ := v
+  let M : Matrix (𝟙_ QSys) (𝟙_ QSys) ℂ := Matrix.single PUnit.unit PUnit.unit 1
+  have hM : M PUnit.unit PUnit.unit = 1 := by simp [M]
+  have hlhs : QSys.mm (AC.Register.case (L := 𝟙_ QSys) (R := 𝟙_ QSys)
+      ((prepBB84 x θ ≫ measBB84 θ') ≫ (λ_ (AC.reg QSys (Bits n))).inv ≫
+        (𝟙_ QSys ◁ (ρ_ (AC.reg QSys (Bits n))).inv))
+      (fun y => (λ_ (𝟙_ QSys)).hom ≫ k y)) M =
+      ∑ y : Bits n,
+        (∏ i : Fin n, if θ i == θ' i then (if y i = x i then (1 : ℂ) else 0) else (2 : ℂ)⁻¹) •
+          QSys.mm (k y) M := by
+    rw [QSys.register_case]
+    simp only [QSys.mm_case, QSys.caseMap, LinearMap.sum_apply, LinearMap.comp_apply]
+    refine Finset.sum_congr (congr_arg (@Finset.univ (Bits n)) (Subsingleton.elim _ _)) fun y _ => ?_
+    have hsel : QSys.mm (λ_ (𝟙_ QSys)).hom
+        (QSys.select (L := 𝟙_ QSys) (R := 𝟙_ QSys) y
+          (QSys.mm ((prepBB84 x θ ≫ measBB84 θ') ≫ (λ_ (AC.reg QSys (Bits n))).inv ≫
+            (𝟙_ QSys ◁ (ρ_ (AC.reg QSys (Bits n))).inv)) M)) =
+        (∏ i : Fin n, if θ i == θ' i then (if y i = x i then (1 : ℂ) else 0) else (2 : ℂ)⁻¹) • M := by
+      ext ⟨⟩ ⟨⟩
+      have hX : ((QSys.mm (measBB84 θ')) ((QSys.mm (prepBB84 x θ)) M)).submatrix
+            ⇑(Equiv.punitProd (AC.reg QSys (Bits n)).carrier)
+            ⇑(Equiv.punitProd (AC.reg QSys (Bits n)).carrier) =
+          (Matrix.single PUnit.unit PUnit.unit (1 : ℂ) : Matrix (𝟙_ QSys) (𝟙_ QSys) ℂ) ⊗ₖ
+            (QSys.mm (measBB84 θ') (QSys.mm (prepBB84 x θ) M)) := by
+        ext ⟨⟨⟩, a⟩ ⟨⟨⟩, b⟩; simp [Matrix.kroneckerMap_apply]
+      simp only [QSys.mm_comp, LinearMap.comp_apply, QSys.mm_leftUnitor_hom, QSys.mm_leftUnitor_inv,
+        QSys.mm_whiskerLeft, QSys.mm_rightUnitor_inv, QSys.select, MatrixMap.submatrix,
+        LinearMap.coe_mk, AddHom.coe_mk, Matrix.submatrix_apply, Matrix.smul_apply, smul_eq_mul,
+        hM, mul_one]
+      rw [hX, MatrixMap.kron_map_of_kron_state]
+      simp only [MatrixMap.id, LinearMap.id_apply, LinearMap.coe_mk, AddHom.coe_mk,
+        Matrix.kroneckerMap_apply, Matrix.single_apply, Matrix.submatrix_apply,
+        Equiv.punitProd_symm_apply, Equiv.prodPUnit_apply, and_self, ↓reduceIte, one_mul]
+      rw [measBB84, mm_hads]
+      simp only [bu, Matrix.mul_apply, Matrix.conjTranspose_apply, mm_prepBB84, hM, mul_one]
+      have hconv :
+          (∑ b₂ : Qubits n, (∑ b₁ : Qubits n, bm θ' y b₁ * (bm θ b₁ x * star (bm θ b₂ x))) *
+            star (bm θ' y b₂)) =
+          (∑ b₂ : Bits n, (∑ b₁ : Bits n, bm θ' y b₁ * (bm θ b₁ x * star (bm θ b₂ x))) *
+            star (bm θ' y b₂)) := by
+        refine Finset.sum_congr (congr_arg (@Finset.univ (Bits n)) (Subsingleton.elim _ _)) fun b₂ _ => ?_
+        congr 1
+        exact Finset.sum_congr (congr_arg (@Finset.univ (Bits n)) (Subsingleton.elim _ _)) fun _ _ => rfl
+      change (∑ b₂ : Qubits n, (∑ b₁ : Qubits n, bm θ' y b₁ * (bm θ b₁ x * star (bm θ b₂ x))) *
+            star (bm θ' y b₂)) = _
+      rw [hconv]
+      have hfac :
+          (∑ b₂ : Bits n, (∑ b₁ : Bits n, bm θ' y b₁ * (bm θ b₁ x * star (bm θ b₂ x))) *
+            star (bm θ' y b₂)) =
+          (∑ b₁ : Bits n, bm θ' y b₁ * bm θ b₁ x) * star (∑ b₂ : Bits n, bm θ' y b₂ * bm θ b₂ x) := by
+        rw [star_sum, Finset.mul_sum]
+        refine Finset.sum_congr rfl fun b₂ _ => ?_
+        rw [star_mul', Finset.sum_mul, Finset.sum_mul]
+        refine Finset.sum_congr rfl fun b₁ _ => by ring
+      rw [hfac]
+      have hprod : (∑ b : Bits n, bm θ' y b * bm θ b x) =
+          ∏ i : Fin n, ∑ a : Bool, bmat (θ' i) (y i) a * bmat (θ i) a (x i) := by
+        rw [Finset.prod_univ_sum]
+        refine Finset.sum_congr rfl fun b _ => ?_
+        simp only [bm, ← Finset.prod_mul_distrib]
+      rw [hprod, star_prod, ← Finset.prod_mul_distrib]
+      refine Finset.prod_congr rfl fun i _ => ?_
+      have hsq2 : ((Real.sqrt 2 : ℂ))⁻¹ ^ 2 = (2 : ℂ)⁻¹ := by
+        rw [inv_pow, ← Complex.ofReal_pow, Real.sq_sqrt (by norm_num)]; norm_num
+      have hsq4 : ((Real.sqrt 2 : ℂ))⁻¹ ^ 4 = (4 : ℂ)⁻¹ := by
+        rw [show (4 : ℕ) = 2 * 2 from rfl, pow_mul, hsq2]; norm_num
+      cases hθ : θ i <;> cases hθ' : θ' i <;> cases hy : y i <;> cases hx : x i <;>
+        simp [bmat, hm, Complex.conj_ofReal] <;>
+        (ring_nf; simp only [hsq2, hsq4]; norm_num)
+    rw [QSys.mm_comp, LinearMap.comp_apply, hsel, map_smul]
+  have hrhs : QSys.mm (ACLang.sample (C := QSys) (Bits n)
+      (fun r => k (fun i => if θ i == θ' i then x i else r i))) M =
+      ∑ y : Bits n,
+        (∏ i : Fin n, if θ i == θ' i then (if y i = x i then (1 : ℂ) else 0) else (2 : ℂ)⁻¹) •
+          QSys.mm (k y) M := by
+    classical
+    rw [QSys.mm_sample, LinearMap.smul_apply, LinearMap.sum_apply]
+    have hinv : (QSys.invCard (Bits n) : ℂ) = (((2 : ℂ) ^ n)⁻¹) := by
+      simp only [QSys.invCard, card_bits_any n]; push_cast; rfl
+    rw [hinv]
+    have hsplit : (∑ r : Bits n, QSys.mm (k (fun i => if θ i == θ' i then x i else r i)) M) =
+        ∑ y : Bits n,
+          (∑ r : Bits n, if (fun i => if θ i == θ' i then x i else r i) = y then (1 : ℂ) else 0) •
+            QSys.mm (k y) M := by
+      have h1 : ∀ r : Bits n,
+          QSys.mm (k (fun i => if θ i == θ' i then x i else r i)) M =
+          ∑ y : Bits n, (if (fun i => if θ i == θ' i then x i else r i) = y then (1 : ℂ) else 0) •
+            QSys.mm (k y) M := fun r => by
+        rw [Finset.sum_eq_single (fun i => if θ i == θ' i then x i else r i)
+          (fun y _ hy => by simp only [Ne.symm hy, ↓reduceIte, zero_smul]) (by simp)]
+        simp
+      conv_lhs => arg 2; ext r; rw [h1 r]
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun y _ => Finset.sum_smul.symm
+    rw [hsplit, Finset.smul_sum]
+    refine Finset.sum_congr rfl fun y _ => ?_
+    rw [smul_smul]
+    congr 1
+    have hprod_sum : (∑ r : Bits n, if (fun i => if θ i == θ' i then x i else r i) = y then (1 : ℂ) else 0) =
+        ∏ i : Fin n, ∑ b : Bool, if (if θ i == θ' i then x i else b) = y i then (1 : ℂ) else 0 := by
+      rw [Finset.prod_univ_sum]
+      refine Finset.sum_congr rfl fun r _ => ?_
+      by_cases h : (fun i => if θ i == θ' i then x i else r i) = y
+      · simp only [h, ↓reduceIte]
+        symm
+        refine Finset.prod_eq_one fun i _ => ?_
+        have hi := congrFun h i
+        simp only [hi, ↓reduceIte]
+      · simp only [h, ↓reduceIte]
+        obtain ⟨i, hi⟩ := Function.ne_iff.mp h
+        symm
+        exact Finset.prod_eq_zero (Finset.mem_univ i) (by simp only [hi, ↓reduceIte])
+    rw [hprod_sum]
+    have h2pow : ((2 : ℂ) ^ n)⁻¹ = ∏ _i : Fin n, (2 : ℂ)⁻¹ := by
+      simp [Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+    rw [h2pow, ← Finset.prod_mul_distrib]
+    refine Finset.prod_congr rfl fun i _ => ?_
+    cases hθ : θ i <;> cases hθ' : θ' i <;> cases hy : y i <;> cases hx : x i <;>
+      simp
+  exact hlhs.trans hrhs.symm
+
+/-- **Honest EPR pair measurement in arbitrary bases**: preparing `n` EPR pairs and measuring
+Alice's half in `θ` and Bob's half in `θ'` yields a uniformly random `x` for Alice and
+`y i = if θ i == θ' i then x i else r i` for Bob (with an independent uniform `r`). -/
+theorem eprN_meas_meas_case {n : ℕ} (θ θ' : Bits n) {D : QSys}
+    (k : Bits n → Bits n → (𝟙_ QSys ⟶ D)) :
+    eprN n ≫ AC.Register.case (L := 𝟙_ QSys) (R := Qubits n)
+      ((measBB84 θ ▷ Qubits n) ≫ (λ_ _).inv)
+      (fun x => (λ_ (Qubits n)).hom ≫
+        AC.Register.case (L := 𝟙_ QSys) (R := 𝟙_ QSys)
+          (measBB84 θ' ≫ (λ_ (AC.reg QSys (Bits n))).inv ≫
+            (𝟙_ QSys ◁ (ρ_ (AC.reg QSys (Bits n))).inv))
+          (fun y => (λ_ (𝟙_ QSys)).hom ≫ k x y)) =
+    ACLang.sample (C := QSys) (Bits n) fun x =>
+      ACLang.sample (C := QSys) (Bits n) fun r =>
+        k x (fun i => if θ i == θ' i then x i else r i) := by
+  have h1 := eprN_meas_case θ (D := D) fun x =>
+    AC.Register.case (L := 𝟙_ QSys) (R := 𝟙_ QSys)
+      (measBB84 θ' ≫ (λ_ (AC.reg QSys (Bits n))).inv ≫
+        (𝟙_ QSys ◁ (ρ_ (AC.reg QSys (Bits n))).inv))
+      (fun y => (λ_ (𝟙_ QSys)).hom ≫ k x y)
+  refine h1.trans (congrArg (ACLang.sample (C := QSys) (Bits n)) (funext fun x => ?_))
+  have h2 := AC.Register.comp_case (C := QSys) (X := Bits n) (L := 𝟙_ QSys) (R := 𝟙_ QSys)
+    (prepBB84 x θ)
+    (measBB84 θ' ≫ (λ_ (AC.reg QSys (Bits n))).inv ≫ (𝟙_ QSys ◁ (ρ_ (AC.reg QSys (Bits n))).inv))
+    (fun y => (λ_ (𝟙_ QSys)).hom ≫ k x y)
+  refine h2.trans ?_
+  have hassoc : prepBB84 x θ ≫ (measBB84 θ' ≫ (λ_ (AC.reg QSys (Bits n))).inv ≫
+      (𝟙_ QSys ◁ (ρ_ (AC.reg QSys (Bits n))).inv)) =
+      (prepBB84 x θ ≫ measBB84 θ') ≫ (λ_ (AC.reg QSys (Bits n))).inv ≫
+        (𝟙_ QSys ◁ (ρ_ (AC.reg QSys (Bits n))).inv) := by
+    rw [Category.assoc]
+  rw [hassoc]
+  exact prepBB84_measBB84_case x θ θ' (k x)
+
 /-! ## BB84 POVM overlap bound (`c = 2^{-m}` for `UncertaintyRelation`) -/
 
 /-- BB84 projective measurement operator for basis `θ` and outcome `x`: `|x⟩⟨x| · bm θ`. -/
