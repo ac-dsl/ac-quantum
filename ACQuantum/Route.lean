@@ -16,6 +16,7 @@ quantum OTP, privacy amplification, and future protocols such as E91):
 -/
 import ACQuantum.Classical
 import ACQuantum.Switch
+import ACQuantum.SimpAttr
 import ACLang.Quantum.Fusion
 
 open ACLang ACQuantum ACQuantum.QSys CategoryTheory MonoidalCategory Matrix Kronecker MatrixMap
@@ -1188,6 +1189,544 @@ theorem run_unit_single_ask {I : QIface QSys}
   rw [reassoc_of% hpre]
   simp only [comp_whiskerRight, Category.assoc] at hpost ⊢
   rw [hpost]
+
+/-! ## Recursive `QBasis` extensionality (`qroute`) and hybrid step evaluation (`hprog_simp`) -/
+
+private theorem matrix_linearMap_ext {I : Type} [Fintype I] [DecidableEq I]
+    {V : Type} [AddCommMonoid V] [Module ℂ V] (L₁ L₂ : Matrix I I ℂ →ₗ[ℂ] V)
+    (h : ∀ i j : I, L₁ (Matrix.single i j (1 : ℂ)) = L₂ (Matrix.single i j (1 : ℂ))) :
+    L₁ = L₂ := by
+  refine LinearMap.ext fun M => ?_
+  rw [Matrix.matrix_eq_sum_single M, map_sum, map_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [map_sum, map_sum]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  have hs : Matrix.single i j (M i j) = M i j • Matrix.single i j (1 : ℂ) := by
+    ext a b; simp [Matrix.single_apply]
+  rw [hs, map_smul, map_smul, h i j]
+
+/-- Typeclass decomposing any `QSys` object (arbitrary combinations of `𝟙_ QSys`, `X ⊗ Y`,
+`AC.reg QSys Unit`, and atomic `QSys` objects) into `qkron` products of `unitMat` and matrix units. -/
+class QBasis (A : QSys) where
+  /-- Index type for basis elements of `A`. -/
+  Idx : Type
+  /-- Basis matrix `(i, j) ↦ |i⟩⟨j|` expressed as a `qkron` tree of `unitMat` and `Matrix.single`. -/
+  mat : Idx → Idx → Matrix A A ℂ
+  /-- Linear maps out of `Matrix A A ℂ` are determined by their values on `mat i j`. -/
+  lin_ext : ∀ {V : Type} [AddCommMonoid V] [Module ℂ V] (L₁ L₂ : Matrix A A ℂ →ₗ[ℂ] V),
+    (∀ i j : Idx, L₁ (mat i j) = L₂ (mat i j)) → L₁ = L₂
+
+private def compQkronLeft {X Y : QSys} {V : Type} [AddCommMonoid V] [Module ℂ V]
+    (L : Matrix (X ⊗ Y) (X ⊗ Y) ℂ →ₗ[ℂ] V) (N : Matrix Y Y ℂ) : Matrix X X ℂ →ₗ[ℂ] V where
+  toFun M := L (qkron M N)
+  map_add' M₁ M₂ := by simp [qkron, Matrix.add_kronecker]
+  map_smul' c M := by simp [qkron, Matrix.smul_kronecker]
+
+private def compQkronRight {X Y : QSys} {V : Type} [AddCommMonoid V] [Module ℂ V]
+    (L : Matrix (X ⊗ Y) (X ⊗ Y) ℂ →ₗ[ℂ] V) (M : Matrix X X ℂ) : Matrix Y Y ℂ →ₗ[ℂ] V where
+  toFun N := L (qkron M N)
+  map_add' N₁ N₂ := by simp [qkron, Matrix.kronecker_add]
+  map_smul' c N := by simp [qkron, Matrix.kronecker_smul]
+
+instance qbasisUnit : QBasis (𝟙_ QSys) where
+  Idx := Unit
+  mat _ _ := unitMat
+  lin_ext L₁ L₂ h := by
+    let _ := (𝟙_ QSys).fintype; let _ := (𝟙_ QSys).decEq
+    exact matrix_linearMap_ext L₁ L₂ fun ⟨⟩ ⟨⟩ => h () ()
+
+instance qbasisRegUnit : QBasis (AC.reg QSys Unit) where
+  Idx := Unit
+  mat _ _ := Matrix.single () () (1 : ℂ)
+  lin_ext L₁ L₂ h := by
+    let _ := (AC.reg QSys Unit).fintype; let _ := (AC.reg QSys Unit).decEq
+    exact matrix_linearMap_ext L₁ L₂ fun ⟨⟩ ⟨⟩ => h () ()
+
+instance qbasisTensor (X Y : QSys) [bx : QBasis X] [by_ : QBasis Y] : QBasis (X ⊗ Y) where
+  Idx := bx.Idx × by_.Idx
+  mat p p' := qkron (bx.mat p.1 p'.1) (by_.mat p.2 p'.2)
+  lin_ext L₁ L₂ h := by
+    let _ := (X ⊗ Y).fintype; let _ := (X ⊗ Y).decEq
+    have hY : ∀ (i i' : bx.Idx) (MY : Matrix Y Y ℂ),
+        L₁ (qkron (bx.mat i i') MY) = L₂ (qkron (bx.mat i i') MY) := fun i i' =>
+      DFunLike.congr_fun
+        (by_.lin_ext (compQkronRight L₁ (bx.mat i i')) (compQkronRight L₂ (bx.mat i i'))
+          fun j j' => h (i, j) (i', j'))
+    have hXY : ∀ (MX : Matrix X X ℂ) (MY : Matrix Y Y ℂ),
+        L₁ (qkron MX MY) = L₂ (qkron MX MY) := fun MX MY =>
+      DFunLike.congr_fun
+        (bx.lin_ext (compQkronLeft L₁ MY) (compQkronLeft L₂ MY) fun i i' => hY i i' MY) MX
+    exact matrix_linearMap_ext L₁ L₂ fun ⟨x, y⟩ ⟨x', y'⟩ => by
+      rw [single_pair_qkron]; exact hXY _ _
+
+instance (priority := low) qbasisAtom (A : QSys) : QBasis A where
+  Idx := A.carrier
+  mat a a' := Matrix.single a a' (1 : ℂ)
+  lin_ext L₁ L₂ h := by
+    let _ := A.fintype; let _ := A.decEq
+    exact matrix_linearMap_ext L₁ L₂ h
+
+/-- Arbitrary-shape `QSys` morphism extensionality on `qkron` trees of `unitMat` and `Matrix.single`. -/
+theorem hom_ext_qbasis {A Z : QSys} [b : QBasis A] {f g : A ⟶ Z}
+    (h : ∀ i j : b.Idx, mm f (b.mat i j) = mm g (b.mat i j)) : f = g :=
+  QSys.hom_ext <| b.lin_ext (mm f) (mm g) h
+
+theorem hom_ext_single {X Z : QSys} {f g : X ⟶ Z}
+    (h : ∀ (x x' : X), mm f (Matrix.single x x' (1 : ℂ)) = mm g (Matrix.single x x' (1 : ℂ))) :
+    f = g :=
+  QSys.hom_ext <| mm_ext h
+
+@[simp] theorem trace_unitMat : (unitMat : Matrix (𝟙_ QSys) (𝟙_ QSys) ℂ).trace = 1 := by
+  simp [unitMat, Matrix.trace, Matrix.diag]; rfl
+
+@[simp] theorem trace_single (X : QSys) (a b : X) :
+    (Matrix.single a b (1 : ℂ) : Matrix X X ℂ).trace = if a = b then (1 : ℂ) else 0 := by
+  have := X.fintype; have := X.decEq
+  by_cases h : a = b
+  · subst h; simp [Matrix.trace_single_eq_same]
+  · simp only [h, ↓reduceIte, Matrix.trace, Matrix.diag, Matrix.single_apply]
+    refine Finset.sum_eq_zero fun i _ => ?_
+    split_ifs with hi
+    · exact (h (hi.1.trans hi.2.symm)).elim
+    · rfl
+
+@[simp] theorem trace_qkron (X Y : QSys) (A : Matrix X X ℂ) (B : Matrix Y Y ℂ) :
+    @Matrix.trace (X ⊗ Y : QSys).carrier ℂ (X ⊗ Y : QSys).fintype _ (qkron A B) =
+      A.trace * B.trace := by
+  simp only [Matrix.trace, Matrix.diag, qkron, Matrix.kroneckerMap_apply, sum_qsys_tensor,
+    Finset.sum_mul, Finset.mul_sum]
+  exact Finset.sum_comm
+
+@[simp] theorem trace_mm_tp {X Y : QSys} (f : X ⟶ Y) (M : Matrix X X ℂ) :
+    (mm f M).trace = M.trace :=
+  (f : CPTPMap X Y ℂ).TP M
+
+@[simp] theorem mm_eqToHom_self {X : QSys} (h : X = X) (M : Matrix X X ℂ) :
+    mm (eqToHom h) M = M := by
+  simp [eqToHom_refl]
+
+@[simp] theorem select_qkron {L R : QSys} {X : Type} [CanHold QSys X] (x : X)
+    (A : Matrix L L ℂ) (B : Matrix (AC.reg QSys X) (AC.reg QSys X) ℂ) (C : Matrix R R ℂ) :
+    QSys.select (L := L) (R := R) x
+      (qkron (X := L) (Y := (AC.reg QSys X ⊗ R : QSys)) A (qkron (X := AC.reg QSys X) (Y := R) B C)) =
+      B x x • qkron A C := by
+  ext ⟨a, c⟩ ⟨a', c'⟩
+  simp [QSys.select, qkron, Matrix.kroneckerMap_apply, mul_left_comm]
+
+theorem writeQ_tensor_comp {Q : Option QSys} {Q₁ Q₂ D : QSys} {A : Type}
+    [CanHold QSys A] (a : A) (f : Q₁ ⟶ Q₂) (g : Q₂ ⟶ D) :
+    writeQ (C := QSys) a Q ⊗ₘ (f ≫ g) = (qObj Q ◁ f) ≫ (writeQ (C := QSys) a Q ⊗ₘ g) := by
+  cases Q <;> rw [← MonoidalCategory.id_tensorHom, MonoidalCategory.tensorHom_comp_tensorHom,
+    Category.id_comp]
+
+theorem step_written_comp {J : QIface QSys} (R : HSystem (QIface.empty (C := QSys)) J)
+    (j : J.Port) (q : J.Q j) {Q₀ : QSys} (f : Q₀ ⟶ R.Q) (s : R.S) :
+    letI := R.canS
+    (writeQ (C := QSys) q (J.qIn j) ⊗ₘ (f ≫ writeP (C := QSys) s R.Q)) ≫ R.stepM j =
+      (J.qInObj j ◁ f) ≫
+        (R.handle j q s).eval fun r => writeQ r.1 (J.qOut j) ⊗ₘ writeP r.2 R.Q := by
+  let _ := R.canS
+  rw [writeQ_tensor_comp, Category.assoc, R.step_written]
+
+theorem sample_congr {A B : QSys} {K : Type} [Fintype K] [Nonempty K] [CanHold QSys K]
+    {f g : K → (A ⟶ B)} (h : ∀ k, f k = g k) :
+    ACLang.sample (C := QSys) K f = ACLang.sample (C := QSys) K g :=
+  congrArg (ACLang.sample K) (funext h)
+
+theorem mm_eqToHom_trans {X Y Z : QSys} (h₁ : X = Y) (h₂ : Y = Z) (M : Matrix X X ℂ) :
+    mm (eqToHom h₂) (mm (eqToHom h₁) M) = mm (eqToHom (h₁.trans h₂)) M := by
+  subst h₁; subst h₂; simp [eqToHom_refl, QSys.mm_id]
+
+attribute [qroute_simps]
+  ACQuantum.Route.single_unit_eq_unitMat
+  ACQuantum.Route.mm_comp_apply ACQuantum.Route.mm_id_apply'
+  ACQuantum.Route.mm_tensorHom_apply ACQuantum.Route.mm_whiskerLeft_apply
+  ACQuantum.Route.mm_whiskerRight_apply
+  ACQuantum.Route.mm_associator_hom_apply ACQuantum.Route.mm_associator_inv_apply
+  ACQuantum.Route.mm_leftUnitor_hom_apply ACQuantum.Route.mm_leftUnitor_inv_apply
+  ACQuantum.Route.mm_rightUnitor_hom_apply ACQuantum.Route.mm_rightUnitor_inv_apply
+  ACQuantum.Route.mm_braiding_hom_apply ACQuantum.Route.mm_braiding_inv_apply
+  ACQuantum.Route.mm_writeP_apply ACQuantum.Route.mm_writeQ_none_apply
+  ACQuantum.Route.mm_writeQ_some_apply
+  ACQuantum.Route.mm_discard_comp ACQuantum.Route.mm_discard_unit
+  ACQuantum.Route.mm_discard_single ACQuantum.Route.mm_discard_qkron
+  ACQuantum.Route.mm_eqToHom_self ACQuantum.Route.mm_eqToHom_trans
+  ACLang.QIface.qInObj ACLang.QIface.qOutObj ACLang.QIface.sum
+  ACLang.QIface.ofCIface ACLang.qObj
+  ACQuantum.Route.trace_unitMat ACQuantum.Route.trace_single
+  ACQuantum.Route.trace_qkron ACQuantum.Route.trace_mm_tp
+  ACQuantum.Route.select_qkron
+  ACQuantum.Route.smul_qkron ACQuantum.Route.qkron_smul map_smul
+  smul_smul one_smul zero_smul mul_one one_mul mul_zero zero_mul
+  ite_true ite_false eqToHom_refl
+
+/-- O(1)-per-node `simproc` that collapses any `eqToHom (h : X = Y)` where `X` and `Y` are
+definitionally equal (e.g., `qInObj ... = 𝟙_ QSys`) to `𝟙 X` without ever calling `erw`/`kabstract`. -/
+simproc [qroute_simps] eqToHom_defeq_refl (CategoryTheory.eqToHom _) := fun e => do
+  let args := e.getAppArgs
+  if args.size != 5 then return .continue
+  let X := args[2]!
+  let Y := args[3]!
+  if ← Lean.Meta.isDefEq X Y then
+    let idX ← Lean.Meta.mkAppM ``CategoryTheory.CategoryStruct.id #[X]
+    let pf ← Lean.Meta.mkAppM ``CategoryTheory.eqToHom_refl #[X, args[4]!]
+    return .done { expr := idX, proof? := some pf }
+  return .continue
+
+/-- **`qroute`**: decompose any `QSys` morphism equality `f = g` into its `QBasis` `qkron` components,
+normalise all monoidal/discard/write/trace operations, and close commutative scalar factors. -/
+syntax (name := qrouteTac) "qroute" (" [" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+
+macro_rules
+  | `(tactic| qroute $[[$ls,*]]?) => do
+    let extra := ls.map (·.getElems) |>.getD #[]
+    `(tactic| (
+      try dsimp only [ACLang.QIface.qInObj, ACLang.QIface.qOutObj, ACLang.QIface.sum,
+        ACLang.QIface.ofCIface, ACLang.qObj, ACLang.cod, ACLang.codL, ACLang.codR]
+      refine ACQuantum.Route.hom_ext_qbasis fun _qbi _qbj => ?_
+      dsimp only [ACQuantum.Route.QBasis.mat]
+      simp only [qroute_simps, $extra,*]
+      try (congr 1; ring)))
+
+/-! ## Targeted projection lemmas for `HSystem` combinators and `HProg` constructors -/
+
+section HProgSimpLemmas
+
+variable {I J K : QIface QSys}
+
+theorem hsys_besideL_init (Y : HSystem I J) (R : HSystem (QIface.empty (C := QSys)) (I.sum K)) :
+    (Y.besideL R).init =
+      .map (λ_ (𝟙_ QSys)).inv ((Y.init.whiskerR (𝟙_ QSys)).bind fun sy =>
+        (R.init.whiskerL Y.Q).bind fun sr => .pure (sy, sr)) := rfl
+
+theorem hsys_besideL_handle_inl (Y : HSystem I J) (R : HSystem (QIface.empty (C := QSys)) (I.sum K))
+    (j : J.Port) (q : J.Q j) (sy : Y.S) (sr : R.S) :
+    (Y.besideL R).handle (.inl j) q (sy, sr) =
+      .map (α_ (J.qInObj j) Y.Q R.Q).inv
+        (((Y.handle j q sy).interp (R.relabel ⟨Sum.inl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl⟩) sr).bind fun r =>
+          .map (α_ (J.qOutObj j) Y.Q R.Q).hom (.pure (r.1.1, (r.1.2, r.2)))) := rfl
+
+theorem hsys_besideL_handle_inr (Y : HSystem I J) (R : HSystem (QIface.empty (C := QSys)) (I.sum K))
+    (k : K.Port) (q : K.Q k) (sy : Y.S) (sr : R.S) :
+    (Y.besideL R).handle (.inr k) q (sy, sr) =
+      .map ((α_ (K.qInObj k) Y.Q R.Q).inv ≫ ((β_ (K.qInObj k) Y.Q).hom ▷ R.Q) ≫
+            (α_ Y.Q (K.qInObj k) R.Q).hom)
+        (((R.handle (.inr k) q sr).whiskerL Y.Q).bind fun r =>
+          .map ((α_ Y.Q (K.qOutObj k) R.Q).inv ≫ ((β_ (K.qOutObj k) Y.Q).inv ▷ R.Q) ≫
+                (α_ (K.qOutObj k) Y.Q R.Q).hom)
+            (.pure (r.1, (sy, r.2)))) := rfl
+
+theorem hsys_besideR_init (Y : HSystem I J) (R : HSystem (QIface.empty (C := QSys)) (K.sum I)) :
+    (Y.besideR R).init =
+      .map (λ_ (𝟙_ QSys)).inv ((Y.init.whiskerR (𝟙_ QSys)).bind fun sy =>
+        (R.init.whiskerL Y.Q).bind fun sr => .pure (sy, sr)) := rfl
+
+theorem hsys_besideR_handle_inl (Y : HSystem I J) (R : HSystem (QIface.empty (C := QSys)) (K.sum I))
+    (k : K.Port) (q : K.Q k) (sy : Y.S) (sr : R.S) :
+    (Y.besideR R).handle (.inl k) q (sy, sr) =
+      .map ((α_ (K.qInObj k) Y.Q R.Q).inv ≫ ((β_ (K.qInObj k) Y.Q).hom ▷ R.Q) ≫
+            (α_ Y.Q (K.qInObj k) R.Q).hom)
+        (((R.handle (.inl k) q sr).whiskerL Y.Q).bind fun r =>
+          .map ((α_ Y.Q (K.qOutObj k) R.Q).inv ≫ ((β_ (K.qOutObj k) Y.Q).inv ▷ R.Q) ≫
+                (α_ (K.qOutObj k) Y.Q R.Q).hom)
+            (.pure (r.1, (sy, r.2)))) := rfl
+
+theorem hsys_besideR_handle_inr (Y : HSystem I J) (R : HSystem (QIface.empty (C := QSys)) (K.sum I))
+    (j : J.Port) (q : J.Q j) (sy : Y.S) (sr : R.S) :
+    (Y.besideR R).handle (.inr j) q (sy, sr) =
+      .map (α_ (J.qInObj j) Y.Q R.Q).inv
+        (((Y.handle j q sy).interp (R.relabel ⟨Sum.inr, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl⟩) sr).bind fun r =>
+          .map (α_ (J.qOutObj j) Y.Q R.Q).hom (.pure (r.1.1, (r.1.2, r.2)))) := rfl
+
+theorem hsys_stack_init (Y : HSystem I J) (R : HSystem (QIface.empty (C := QSys)) I) :
+    (Y.stack R).init =
+      .map (λ_ (𝟙_ QSys)).inv ((Y.init.whiskerR (𝟙_ QSys)).bind fun sy =>
+        (R.init.whiskerL Y.Q).bind fun sr => .pure (sy, sr)) := rfl
+
+theorem hsys_stack_handle (Y : HSystem I J) (R : HSystem (QIface.empty (C := QSys)) I)
+    (j : J.Port) (q : J.Q j) (sy : Y.S) (sr : R.S) :
+    (Y.stack R).handle j q (sy, sr) =
+      .map (α_ (J.qInObj j) Y.Q R.Q).inv
+        (((Y.handle j q sy).interp R sr).bind fun r =>
+          .map (α_ (J.qOutObj j) Y.Q R.Q).hom (.pure (r.1.1, (r.1.2, r.2)))) := rfl
+
+theorem hsys_relabel_init (R : HSystem (QIface.empty (C := QSys)) I) (m : QRelabel I J) :
+    (R.relabel m).init = R.init := rfl
+
+theorem hsys_relabel_handle (R : HSystem (QIface.empty (C := QSys)) I) (m : QRelabel I J)
+    (j : J.Port) (q : J.Q j) (s : R.S) :
+    (R.relabel m).handle j q s =
+      .map (eqToHom (congrArg qObj (m.hqIn j).symm) ▷ R.Q)
+        ((R.handle (m.f j) (cast (m.hQ j).symm q) s).bind fun r =>
+          .map (eqToHom (congrArg qObj (m.hqOut j)) ▷ R.Q) (.pure (cast (m.hA j) r.1, r.2))) := rfl
+
+theorem hsys_par_init (R₁ : HSystem (QIface.empty (C := QSys)) I)
+    (R₂ : HSystem (QIface.empty (C := QSys)) J) :
+    (HSystem.par R₁ R₂).init =
+      .map (λ_ (𝟙_ QSys)).inv ((R₂.init.whiskerR (𝟙_ QSys)).bind fun s₂ =>
+        (R₁.init.whiskerL R₂.Q).bind fun s₁ => .pure (s₂, s₁)) := rfl
+
+theorem hsys_par_handle_inl (R₁ : HSystem (QIface.empty (C := QSys)) I)
+    (R₂ : HSystem (QIface.empty (C := QSys)) J)
+    (i : I.Port) (q : I.Q i) (s₂ : R₂.S) (s₁ : R₁.S) :
+    (HSystem.par R₁ R₂).handle (.inl i) q (s₂, s₁) =
+      .map ((α_ (I.qInObj i) R₂.Q R₁.Q).inv ≫ ((β_ (I.qInObj i) R₂.Q).hom ▷ R₁.Q) ≫
+            (α_ R₂.Q (I.qInObj i) R₁.Q).hom)
+        (((R₁.handle i q s₁).whiskerL R₂.Q).bind fun r =>
+          .map ((α_ R₂.Q (I.qOutObj i) R₁.Q).inv ≫ ((β_ (I.qOutObj i) R₂.Q).inv ▷ R₁.Q) ≫
+                (α_ (I.qOutObj i) R₂.Q R₁.Q).hom)
+            (.pure (r.1, (s₂, r.2)))) := rfl
+
+theorem hsys_par_handle_inr (R₁ : HSystem (QIface.empty (C := QSys)) I)
+    (R₂ : HSystem (QIface.empty (C := QSys)) J)
+    (j : J.Port) (q : J.Q j) (s₂ : R₂.S) (s₁ : R₁.S) :
+    (HSystem.par R₁ R₂).handle (.inr j) q (s₂, s₁) =
+      .map (α_ (J.qInObj j) R₂.Q R₁.Q).inv
+        (((R₂.handle j q s₂).whiskerR R₁.Q).bind fun r =>
+          .map (α_ (J.qOutObj j) R₂.Q R₁.Q).hom (.pure (r.1, (r.2, s₁)))) := rfl
+
+theorem hsys_mapS_init (R : HSystem (QIface.empty (C := QSys)) J) {S' : Type} [CanHold QSys S']
+    (e : R.S ≃ S') :
+    (R.mapS e).init = R.init.bind fun s => .pure (e s) := rfl
+
+theorem hsys_mapS_handle (R : HSystem (QIface.empty (C := QSys)) J) {S' : Type} [CanHold QSys S']
+    (e : R.S ≃ S') (j : J.Port) (q : J.Q j) (s' : S') :
+    (R.mapS e).handle j q s' = (R.handle j q (e.symm s')).bind fun r => .pure (r.1, e r.2) := rfl
+
+theorem hsys_mapQ_init (R : HSystem (QIface.empty (C := QSys)) J) {Q' : QSys} (e : R.Q ≅ Q') :
+    (R.mapQ e).init = R.init.bind fun s => .map e.hom (.pure s) := rfl
+
+theorem hsys_mapQ_handle (R : HSystem (QIface.empty (C := QSys)) J) {Q' : QSys} (e : R.Q ≅ Q')
+    (j : J.Port) (q : J.Q j) (s : R.S) :
+    (R.mapQ e).handle j q s =
+      .map (J.qInObj j ◁ e.inv)
+        ((R.handle j q s).bind fun r => .map (J.qOutObj j ◁ e.hom) (.pure r)) := rfl
+
+theorem hsys_ofClassical_init {O : CIface QSys} {Ts : List (RegTy QSys)}
+    (init : Eff (CIface.empty (C := QSys)) (Vals Ts))
+    (h : CIface.Handler (CIface.empty (C := QSys)) O Ts) :
+    (HSystem.ofClassical init h).init = HProg.ofEffEmpty init := rfl
+
+theorem hsys_ofClassical_handle {O : CIface QSys} {Ts : List (RegTy QSys)}
+    (init : Eff (CIface.empty (C := QSys)) (Vals Ts))
+    (h : CIface.Handler (CIface.empty (C := QSys)) O Ts)
+    (j : O.Port) (q : O.Q j) (s : Vals Ts) :
+    (HSystem.ofClassical init h).handle j q s =
+      .map (λ_ (𝟙_ QSys)).hom
+        ((HProg.ofEffEmpty (h j q s)).bind fun r => .map (λ_ (𝟙_ QSys)).inv (.pure r)) := rfl
+
+theorem hsys_ofClassicalFlat_init {O : CIface QSys} {Ts : List (RegTy QSys)}
+    (init : Eff (CIface.empty (C := QSys)) (Vals Ts))
+    (h : CIface.Handler (CIface.empty (C := QSys)) O Ts) :
+    (HSystem.ofClassicalFlat init h).init =
+      (HProg.ofEffEmpty init).bind fun v => .pure (flatValsEquiv Ts v) := rfl
+
+theorem hsys_ofClassicalFlat_handle {O : CIface QSys} {Ts : List (RegTy QSys)}
+    (init : Eff (CIface.empty (C := QSys)) (Vals Ts))
+    (h : CIface.Handler (CIface.empty (C := QSys)) O Ts)
+    (j : O.Port) (q : O.Q j) (s : FlatVals Ts) :
+    (HSystem.ofClassicalFlat init h).handle j q s =
+      (HProg.map (λ_ (𝟙_ QSys)).hom
+        ((HProg.ofEffEmpty (h j q ((flatValsEquiv Ts).symm s))).bind fun r =>
+          HProg.map (λ_ (𝟙_ QSys)).inv (HProg.pure r))).bind fun r =>
+        HProg.pure (r.1, flatValsEquiv Ts r.2) := rfl
+
+theorem hsys_ofClassicalConv_init {I O : CIface QSys} {Ts : List (RegTy QSys)}
+    (init : Eff (CIface.empty (C := QSys)) (Vals Ts)) (h : CIface.Handler I O Ts) :
+    (HSystem.ofClassicalConv init h).init =
+      (HProg.ofEffEmpty init).bind fun v => .pure (flatValsEquiv Ts v) := rfl
+
+theorem hsys_ofClassicalConv_handle {I O : CIface QSys} {Ts : List (RegTy QSys)}
+    (init : Eff (CIface.empty (C := QSys)) (Vals Ts)) (h : CIface.Handler I O Ts)
+    (j : O.Port) (q : O.Q j) (s : FlatVals Ts) :
+    (HSystem.ofClassicalConv init h).handle j q s =
+      .map (λ_ (𝟙_ QSys)).hom
+        ((HProg.ofEff (h j q ((flatValsEquiv Ts).symm s))).bind fun r =>
+          .map (λ_ (𝟙_ QSys)).inv (.pure (r.1, flatValsEquiv Ts r.2))) := rfl
+
+theorem hsys_empty_init : (HSystem.empty (C := QSys)).init = .pure () := rfl
+
+theorem hprog_interp_pure {Q₁ : QSys} {α : Type} (R : HSystem (QIface.empty (C := QSys)) I)
+    (sr : R.S) (a : α) :
+    (HProg.pure (I := I) (Q := Q₁) a).interp R sr = .pure (a, sr) := rfl
+
+theorem hprog_interp_map {Q₁ Q₂ Q₃ : QSys} {α : Type} (R : HSystem (QIface.empty (C := QSys)) I)
+    (sr : R.S) (f : Q₁ ⟶ Q₂) (p : HProg I Q₂ Q₃ α) :
+    (HProg.map f p).interp R sr = .map (f ▷ R.Q) (p.interp R sr) := rfl
+
+theorem hprog_interp_meas {Q₁ L R' Q₃ : QSys} {X α : Type} [CanHold QSys X]
+    (R : HSystem (QIface.empty (C := QSys)) I) (sr : R.S)
+    (f : Q₁ ⟶ L ⊗ (AC.reg QSys X ⊗ R')) (k : X → HProg I (L ⊗ R') Q₃ α) :
+    (HProg.meas X inferInstance f k).interp R sr =
+      HProg.meas X inferInstance
+        ((f ▷ R.Q) ≫ (α_ L (AC.reg QSys X ⊗ R') R.Q).hom ≫ (L ◁ (α_ (AC.reg QSys X) R' R.Q).hom))
+        fun x => HProg.map (α_ L R' R.Q).inv ((k x).interp R sr) := rfl
+
+theorem hprog_interp_draw {Q₁ Q₂ : QSys} {X α : Type} [Fintype X] [Nonempty X] [CanHold QSys X]
+    (R : HSystem (QIface.empty (C := QSys)) I) (sr : R.S) (k : X → HProg I Q₁ Q₂ α) :
+    (HProg.draw X inferInstance inferInstance inferInstance k).interp R sr =
+      .draw X inferInstance inferInstance inferInstance fun x => (k x).interp R sr := rfl
+
+theorem hprog_interp_ask {Q₁ Q₂ Q₃ : QSys} {α : Type}
+    (R : HSystem (QIface.empty (C := QSys)) I) (sr : R.S)
+    (i : I.Port) (q : I.Q i) (pre : Q₁ ⟶ Q₂ ⊗ I.qInObj i) (k : I.A i → HProg I (Q₂ ⊗ I.qOutObj i) Q₃ α) :
+    (HProg.ask i q pre k).interp R sr =
+      .map ((pre ▷ R.Q) ≫ (α_ Q₂ (I.qInObj i) R.Q).hom)
+        (((R.handle i q sr).whiskerL Q₂).bind fun r =>
+          .map (α_ Q₂ (I.qOutObj i) R.Q).inv ((k r.1).interp R r.2)) := rfl
+
+end HProgSimpLemmas
+
+attribute [hprog_simps]
+  ACQuantum.Route.writeQ_tensor_comp
+  ACLang.HSystem.initM ACLang.HSystem.step_written ACQuantum.Route.step_written_comp
+  ACQuantum.Route.hsys_besideL_init ACQuantum.Route.hsys_besideL_handle_inl
+  ACQuantum.Route.hsys_besideL_handle_inr
+  ACQuantum.Route.hsys_besideR_init ACQuantum.Route.hsys_besideR_handle_inl
+  ACQuantum.Route.hsys_besideR_handle_inr
+  ACQuantum.Route.hsys_stack_init ACQuantum.Route.hsys_stack_handle
+  ACQuantum.Route.hsys_relabel_init ACQuantum.Route.hsys_relabel_handle
+  ACQuantum.Route.hsys_par_init ACQuantum.Route.hsys_par_handle_inl
+  ACQuantum.Route.hsys_par_handle_inr
+  ACQuantum.Route.hsys_mapS_init ACQuantum.Route.hsys_mapS_handle
+  ACQuantum.Route.hsys_mapQ_init ACQuantum.Route.hsys_mapQ_handle
+  ACQuantum.Route.hsys_ofClassical_init ACQuantum.Route.hsys_ofClassical_handle
+  ACQuantum.Route.hsys_ofClassicalFlat_init ACQuantum.Route.hsys_ofClassicalFlat_handle
+  ACQuantum.Route.hsys_ofClassicalConv_init ACQuantum.Route.hsys_ofClassicalConv_handle
+  ACQuantum.Route.hsys_empty_init
+  ACQuantum.Route.hprog_interp_pure ACQuantum.Route.hprog_interp_map
+  ACQuantum.Route.hprog_interp_meas ACQuantum.Route.hprog_interp_draw
+  ACQuantum.Route.hprog_interp_ask
+  ACLang.HProg.whiskerL ACLang.HProg.whiskerR ACLang.HProg.rename
+  ACLang.HProg.ofEffEmpty ACLang.HProg.ofEff ACLang.HProg.bind
+  ACLang.HProg.eval_map ACLang.HProg.eval_bind ACLang.HProg.eval_pure
+  ACLang.HProg.eval_draw ACLang.HProg.eval_meas
+  ACLang.HProg.All_pure ACLang.HProg.All_map ACLang.HProg.All_bind
+  ACLang.HProg.All_draw ACLang.HProg.All_meas
+  ACLang.HProg.All_whiskerL ACLang.HProg.All_whiskerR
+  ACLang.Eff.uniform ACLang.Eff.query ACLang.Eff.lift ACLang.Eff.left
+  Bind.bind ACLang.Eff.bind Pure.pure
+  ACLang.flatValsEquiv_nil ACLang.flatValsEquiv_nil_symm
+  ACLang.flatValsEquiv_singleton ACLang.flatValsEquiv_singleton_symm
+  ACLang.flatValsEquiv_cons ACLang.flatValsEquiv_cons_symm
+  id_eq Function.comp_apply Sum.map_inl Sum.map_inr cast_eq
+  Equiv.cast_apply Equiv.cast_refl Equiv.refl_symm Equiv.refl_apply
+  Equiv.trans_apply Equiv.symm_trans_apply
+  Equiv.punitProd_apply Equiv.punitProd_symm_apply
+  Equiv.prodPUnit_apply Equiv.prodPUnit_symm_apply
+  eqToIso_refl Iso.refl_trans Iso.trans_refl Iso.trans_hom Iso.trans_inv
+  Iso.refl_hom Iso.refl_inv eqToHom_refl eqToHom_trans
+  ACQuantum.Route.tensorHom_sample_right ACQuantum.Route.sample_whiskerLeft
+  ACQuantum.Route.sample_whiskerRight ACQuantum.Route.comp_sample_hom
+  ACLang.sample_comp_hom ACQuantum.Route.sample_const
+  MonoidalCategory.whiskerLeft_id MonoidalCategory.id_whiskerRight
+  MonoidalCategory.whiskerLeft_comp comp_whiskerRight
+  Category.id_comp Category.comp_id Category.assoc
+  Bool.not_false Bool.not_true Bool.and_false Bool.and_true
+  Bool.false_and Bool.true_and Bool.or_false Bool.or_true
+  Bool.false_or Bool.true_or Bool.false_eq_true
+  ite_true ite_false dite_true dite_false
+  Option.isSome_none Option.isSome_some Option.isNone_none Option.isNone_some
+  Option.or_none Option.none_or Option.some_or
+
+/-- **`hprog_simp`**: unfold generated `@[hsys_simps]` bodies, evaluate `HSystem` combinators via
+targeted projection lemmas (never unfolding dead ports inside `HProg.interp`), fire `step_written`,
+and push `sample` outward. -/
+syntax (name := hprogSimpTac) "hprog_simp" (" [" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+
+syntax (name := hprogSimpPassTac) "hprog_simp_pass" (" [" Lean.Parser.Tactic.simpLemma,* "]")? : tactic
+
+macro_rules
+  | `(tactic| hprog_simp_pass $[[$ls,*]]?) => do
+    let extra := ls.map (·.getElems) |>.getD #[]
+    `(tactic| simp only [hsys_simps, hprog_simps, $extra,*])
+
+/-- Fast structural single-subterm replacement along `Eq` / `comp` / `sample` spines
+(zero `kabstract`, zero `isDefEq` on non-matching nodes, O(depth) on DAGs). -/
+private partial def replaceSubtermEq (e sub sub' pf : Lean.Expr) :
+    Lean.Meta.MetaM (Option (Lean.Expr × Lean.Expr)) := do
+  if e == sub then
+    return some (sub', pf)
+  if let some (_, lhs, rhs) := e.eq? then
+    if let some (rhs', hr) ← replaceSubtermEq rhs sub sub' pf then
+      return some (← Lean.Meta.mkEq lhs rhs', ← Lean.Meta.mkCongrArg (e.appFn!) hr)
+    if let some (lhs', hl) ← replaceSubtermEq lhs sub sub' pf then
+      let f := e.appFn!.appFn!
+      return some (← Lean.Meta.mkEq lhs' rhs, ← Lean.Meta.mkCongrFun (← Lean.Meta.mkCongrArg f hl) rhs)
+    return none
+  if e.isAppOf ``CategoryTheory.CategoryStruct.comp then
+    let f := e.appFn!
+    let a := e.appArg!
+    if let some (a', ha) ← replaceSubtermEq a sub sub' pf then
+      return some (.app f a', ← Lean.Meta.mkCongrArg f ha)
+    let ff := f.appFn!
+    let fa := f.appArg!
+    if let some (fa', hfa) ← replaceSubtermEq fa sub sub' pf then
+      return some (.app (.app ff fa') a, ← Lean.Meta.mkCongrFun (← Lean.Meta.mkCongrArg ff hfa) a)
+    return none
+  if e.isAppOf ``ACLang.sample then
+    let f := e.appFn!
+    let a := e.appArg!
+    if let some (a', ha) ← replaceSubtermEq a sub sub' pf then
+      return some (.app f a', ← Lean.Meta.mkCongrArg f ha)
+    return none
+  match e with
+  | .lam n ty body bi =>
+    Lean.Meta.withLocalDecl n bi ty fun x => do
+      if let some (body', hb) ← replaceSubtermEq (body.instantiate1 x) sub sub' pf then
+        let bodyLam ← Lean.Meta.mkLambdaFVars #[x] body'
+        let pfFun ← Lean.Meta.mkLambdaFVars #[x] hb
+        let eqFun ← Lean.Meta.mkAppM ``funext #[pfFun]
+        return some (bodyLam, eqFun)
+      return none
+  | _ => return none
+
+/-- Find any `(writeQ q _ ⊗ₘ writeP s _) ≫ HSystem.stepM R j` in the goal and rewrite with
+`HSystem.step_written R j q s` directly at the `MetaM` level (zero `exprToSyntax`, zero `kabstract`). -/
+elab "rw_step_written" : tactic => Lean.Elab.Tactic.withMainContext do
+  let mvarId ← Lean.Elab.Tactic.getMainGoal
+  let target ← Lean.instantiateMVars (← mvarId.getType)
+  let some sub := target.find? fun t =>
+      if !t.hasLooseBVars && t.isAppOf ``CategoryTheory.CategoryStruct.comp then
+        let cargs := t.getAppArgs
+        if cargs.size ≥ 2 then
+          let lhs := cargs[cargs.size - 2]!
+          let rhs := cargs[cargs.size - 1]!
+          rhs.isAppOf ``ACLang.HSystem.stepM &&
+          (lhs.isAppOf ``CategoryTheory.MonoidalCategoryStruct.tensorHom ||
+           lhs.isAppOf ``CategoryTheory.MonoidalCategory.tensorHom)
+        else false
+      else false
+    | Lean.Meta.throwTacticEx `rw_step_written mvarId "no `(writeQ _ _ ⊗ₘ writeP _ _) ≫ HSystem.stepM` found in goal"
+  let cargs := sub.getAppArgs
+  let lhs := cargs[cargs.size - 2]!
+  let stepMApp := cargs[cargs.size - 1]!
+  let largs := lhs.getAppArgs
+  let writeQApp := largs[largs.size - 2]!
+  let writePApp := largs[largs.size - 1]!
+  unless writeQApp.isAppOf ``ACLang.writeQ && writePApp.isAppOf ``ACLang.writeP do
+    Lean.Meta.throwTacticEx `rw_step_written mvarId "LHS of `stepM` is not `writeQ q _ ⊗ₘ writeP s _`"
+  let qargs := writeQApp.getAppArgs
+  let pargs := writePApp.getAppArgs
+  let q := qargs[qargs.size - 2]!
+  let s := pargs[pargs.size - 2]!
+  let stepArgs := stepMApp.getAppArgs
+  let pf := Lean.mkAppN
+    (Lean.mkConst ``ACLang.HSystem.step_written stepMApp.getAppFn.constLevels!)
+    (stepArgs.push q |>.push s)
+  let pfTy ← Lean.Meta.inferType pf
+  let some (_, _, pfRhs) := pfTy.eq?
+    | Lean.Meta.throwTacticEx `rw_step_written mvarId "unexpected type for `HSystem.step_written`"
+  let some (eNew, eqProof) ← replaceSubtermEq target sub pfRhs pf
+    | Lean.Meta.throwTacticEx `rw_step_written mvarId "failed to replace `stepM` subterm"
+  let mvarId' ← mvarId.replaceTargetEq eNew eqProof
+  Lean.Elab.Tactic.replaceMainGoal [mvarId']
+
+macro_rules
+  | `(tactic| hprog_simp $[[$ls,*]]?) =>
+    `(tactic| (
+      try hprog_simp_pass $[[$ls,*]]?
+      try (rw_step_written; try hprog_simp_pass $[[$ls,*]]?)))
 
 end
 
